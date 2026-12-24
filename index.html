@@ -1,0 +1,1328 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SO PART</title>
+  <style>
+    :root {
+      --bg: #eef4f7;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --border: #d8e2ea;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #0f766e;
+      --primary-hover: #0d9488;
+      --primary-soft: #e6f6f4;
+      --blue: #0284c7;
+      --danger: #dc2626;
+      --danger-soft: #fee2e2;
+      --warn: #b45309;
+      --warn-soft: #fef3c7;
+      --ok: #15803d;
+      --ok-soft: #dcfce7;
+      --radius: 12px;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100%;
+      overflow-x: hidden;
+      overflow-y: auto;
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+    }
+    body.is-auth {
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+    }
+    .app-wrap {
+      width: 100%;
+      max-width: 100%;
+      min-height: 100vh;
+      min-height: 100dvh;
+      margin: 0;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    body.is-auth .app-wrap {
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+    }
+    .topbar, .user-strip, .stats-grid, .toolbar-row { flex-shrink: 0; }
+    #mainSection {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .so-list-card {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .topbar {
+      background: linear-gradient(135deg, #0b1e33 0%, #0f4c5c 62%, #0f766e 100%);
+      color: #fff;
+      padding: 10px 12px;
+      border-radius: var(--radius);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      box-shadow: 0 4px 14px rgba(11, 30, 51, 0.22);
+    }
+    .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.16);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+    .brand h1 { margin: 0; font-size: 15px; letter-spacing: 0.3px; }
+    .brand small { display: block; font-size: 11px; color: #cceee9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 66vw; }
+    .top-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s, border-color 0.15s, transform 0.05s;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-sm { height: 30px; padding: 0 10px; font-size: 11.5px; }
+    .btn-icon-only { width: 30px; min-width: 30px; padding: 0; }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-soft { background: #eef5f9; border-color: #cbd5e1; color: #0f172a; }
+    .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+    .btn-glass { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.28); color: #fff; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      box-shadow: var(--shadow);
+    }
+    .login-card {
+      max-width: 420px;
+      width: 100%;
+      margin: 28px auto 12px;
+      padding: 18px;
+    }
+    .form-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+    .form-field label { font-size: 11.5px; font-weight: 700; color: #334155; }
+    .form-field input, .form-field textarea, .form-field select {
+      width: 100%;
+      min-height: 36px;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font: inherit;
+      color: var(--text);
+      background: #fff;
+      outline: none;
+    }
+    .form-field input:focus, .form-field textarea:focus, .form-field select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.15);
+    }
+    .psw-wrap { position: relative; display: flex; align-items: center; width: 100%; }
+    .psw-wrap input { padding-right: 38px; }
+    .psw-eye-btn {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 28px;
+      height: 28px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      padding: 0;
+    }
+    .psw-eye-btn:hover { background: #eef5f9; color: var(--text); }
+    .user-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: linear-gradient(180deg, #ffffff 0%, #f5faf9 100%);
+    }
+    .user-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .user-name { font-size: 15px; font-weight: 800; color: #0f172a; }
+    .user-sub { font-size: 12px; color: var(--muted); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .pill-site { background: #e0f2fe; color: #0369a1; border-color: #bae6fd; }
+    .pill-ok { background: var(--ok-soft); color: var(--ok); border-color: #bbf7d0; }
+    .pill-warn { background: var(--warn-soft); color: var(--warn); border-color: #fde68a; }
+    .pill-bad { background: var(--danger-soft); color: var(--danger); border-color: #fecaca; }
+    .pill-sync { cursor: pointer; }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+    .stat-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 9px;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+    }
+    .stat-box.active {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.18);
+    }
+    .stat-lbl { font-size: 10.5px; color: var(--muted); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .stat-val { font-size: 15px; font-weight: 800; margin-top: 2px; color: var(--text); }
+    .toolbar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .filter-group { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; flex: 1; min-width: 0; }
+    .filter-group select {
+      height: 33px;
+      padding: 0 8px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      font: inherit;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+    .filter-group input {
+      height: 33px;
+      padding: 0 9px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      font: inherit;
+      font-size: 12px;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .table-wrap {
+      width: 100%;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-x: hidden;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fff;
+    }
+    .so-item-list { display: flex; flex-direction: column; }
+    .so-item-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 12px;
+      border-bottom: 1px solid #e2e8f0;
+      cursor: pointer;
+      background: #fff;
+      transition: background 0.12s;
+    }
+    .so-item-row:last-child { border-bottom: none; }
+    .so-item-row:active, .so-item-row:hover { background: #f1f5f9; }
+    .so-item-row.row-done { background: #f0fdf4; }
+    .so-item-row.row-selisih { background: #fef2f2; }
+    .so-item-left {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .so-item-part {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--text);
+      letter-spacing: 0.2px;
+      word-break: break-word;
+    }
+    .so-item-desc {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.35;
+      word-break: break-word;
+    }
+    .so-item-right {
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      justify-content: center;
+      text-align: right;
+      min-width: 48px;
+    }
+    .so-item-qty {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--primary);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+    }
+    .so-item-so-sub {
+      font-size: 10.5px;
+      font-weight: 700;
+      margin-top: 2px;
+      color: var(--ok);
+    }
+    .so-item-row.row-selisih .so-item-so-sub { color: var(--danger); }
+    .so-empty-msg {
+      padding: 26px 14px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 12.5px;
+    }
+    .so-qty-input-row {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+    #soInputQty {
+      flex: 1 1 auto;
+      min-width: 0;
+      height: 40px;
+      min-height: 40px;
+      padding: 0 10px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    #soInputQty::placeholder {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+    #btnSoMatchAvail {
+      height: 40px;
+      width: 40px;
+      min-width: 40px;
+      padding: 0;
+      border-radius: 8px;
+      flex-shrink: 0;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.56);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      z-index: 1000;
+      overscroll-behavior: contain;
+      touch-action: none;
+    }
+    .modal-backdrop.open { display: flex; }
+    #modalSoInput { z-index: 2500; }
+    #loadingOverlay { z-index: 2700; }
+    .modal-box {
+      width: 100%;
+      max-width: 440px;
+      background: #fff;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.25);
+      overflow: hidden;
+      max-height: 92vh;
+      max-height: 90dvh;
+      display: flex;
+      flex-direction: column;
+      touch-action: pan-y;
+    }
+    .modal-box > form,
+    #soStepInput,
+    #soStepConfirm,
+    #soStepInput > form {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .modal-head {
+      flex-shrink: 0;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      background: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 800;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+    .modal-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      padding: 14px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      touch-action: pan-y;
+      -webkit-overflow-scrolling: touch;
+    }
+    .modal-foot {
+      flex-shrink: 0;
+      padding: 10px 14px;
+      border-top: 1px solid var(--border);
+      background: #f8fafc;
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      flex-wrap: nowrap;
+    }
+    .modal-foot .btn {
+      flex: 1 1 0;
+      height: 38px;
+      min-width: 0;
+      font-size: 13px;
+    }
+    body.modal-open {
+      overflow: hidden !important;
+      position: fixed;
+      left: 0;
+      right: 0;
+      width: 100%;
+      touch-action: none;
+    }
+    .detail-grid {
+      display: grid;
+      grid-template-columns: 118px 1fr;
+      gap: 7px 10px;
+      font-size: 12.5px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px;
+      margin-bottom: 12px;
+    }
+    .detail-lbl { color: var(--muted); font-weight: 700; }
+    .detail-val { color: var(--text); font-weight: 700; word-break: break-word; }
+    .loading-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1500;
+      padding: 16px;
+    }
+    .loading-backdrop.open { display: flex; }
+    .loading-card {
+      background: #fff;
+      border-radius: 14px;
+      padding: 18px 22px;
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.3);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 230px;
+      max-width: 90vw;
+      border: 1px solid var(--border);
+    }
+    .spinner {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 3.5px solid #dbeafe;
+      border-top-color: var(--primary);
+      animation: spin 0.75s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-msg { font-size: 13px; font-weight: 700; color: var(--text); }
+    .toast {
+      position: fixed;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-130px);
+      background: #0f172a;
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 700;
+      z-index: 3000;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+      transition: transform 0.2s ease;
+      max-width: 92vw;
+      text-align: center;
+      pointer-events: none;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+    .hint-err { color: var(--danger); font-size: 12px; font-weight: 600; margin-top: 4px; min-height: 16px; }
+    @media (max-width: 680px) {
+      .stats-grid { grid-template-columns: repeat(4, 1fr); gap: 5px; }
+      .stat-box { padding: 6px 6px; border-radius: 8px; }
+      .stat-lbl { font-size: 10px; }
+      .stat-val { font-size: 14px; }
+      .app-wrap { padding: 6px; gap: 6px; }
+      .topbar { padding: 8px 10px; }
+      .card { padding: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-wrap">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">📦</div>
+        <div>
+          <h1>SO PART</h1>
+          <small id="topSubTitle">Stock Opname Sparepart Teknisi (TSM) • v3.0</small>
+        </div>
+      </div>
+      <div class="top-actions" id="topBarActions" style="display:none;">
+        <button type="button" class="btn btn-glass btn-sm btn-icon-only" id="btnRefreshData" onclick="refreshSoList(true, false, true)" title="Refresh Daftar Part" aria-label="Refresh Daftar Part"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></button>
+        <button type="button" class="btn btn-glass btn-sm" onclick="openChangePasswordModal()">🔑 Ganti PSW</button>
+        <button type="button" class="btn btn-glass btn-sm" onclick="logoutUser()">🚪 Keluar</button>
+      </div>
+    </header>
+
+    <!-- LOGIN SECTION -->
+    <section id="loginSection" class="card login-card">
+      <div style="margin-bottom:8px;">
+        <h2 style="margin:0;font-size:17px;">Login Teknisi SO PART</h2>
+      </div>
+      <p style="margin:0 0 14px;color:var(--muted);font-size:12px;">
+        Masuk menggunakan <b>NIK</b> dan <b>Password</b> akun <b>USER SO</b>. Sesi login tersimpan otomatis.
+      </p>
+      <form id="loginForm" onsubmit="handleLoginSubmit(event)">
+        <div class="form-field">
+          <label for="loginNik">NIK</label>
+          <input id="loginNik" type="text" placeholder="Masukkan NIK Anda" autocomplete="username" required />
+        </div>
+        <div class="form-field">
+          <label for="loginPassword">Password</label>
+          <input id="loginPassword" type="password" placeholder="Masukkan Password" autocomplete="current-password" required />
+        </div>
+        <div id="loginError" class="hint-err"></div>
+        <button id="btnLoginSubmit" type="submit" class="btn btn-primary" style="width:100%;margin-top:6px;">🔐 Masuk</button>
+      </form>
+    </section>
+
+    <!-- MAIN APP SECTION -->
+    <main id="mainSection" style="display:none;flex-direction:column;gap:10px;">
+      <section class="card user-strip">
+        <div class="user-meta">
+          <div class="user-name" id="userNamaText">-</div>
+          <div class="user-sub">
+            <span>NIK: <b id="userNikText">-</b></span>
+            <span class="pill pill-site" id="userSitePill">SITE: TSM</span>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <span id="soStockUpdatedPill" class="pill pill-site" title="Tanggal &amp; jam update file Stok">-</span>
+        </div>
+      </section>
+
+      <section class="stats-grid">
+        <div class="stat-box" data-filter="ALL" role="button" tabindex="0" onclick="setSoStatusFilter('ALL')">
+          <div class="stat-lbl">Total Part</div>
+          <div class="stat-val" id="statTotalPart">0</div>
+        </div>
+        <div class="stat-box" data-filter="SUDAH" role="button" tabindex="0" onclick="setSoStatusFilter('SUDAH')">
+          <div class="stat-lbl">Sudah SO</div>
+          <div class="stat-val" style="color:#15803d;" id="statScannedPart">0</div>
+        </div>
+        <div class="stat-box active" data-filter="BELUM" role="button" tabindex="0" onclick="setSoStatusFilter('BELUM')">
+          <div class="stat-lbl">Belum SO</div>
+          <div class="stat-val" style="color:#b45309;" id="statPendingPart">0</div>
+        </div>
+        <div class="stat-box" data-filter="SELISIH" role="button" tabindex="0" onclick="setSoStatusFilter('SELISIH')">
+          <div class="stat-lbl">Ada Selisih</div>
+          <div class="stat-val" style="color:#dc2626;" id="statSelisihPart">0</div>
+        </div>
+      </section>
+
+      <section class="card so-list-card">
+        <div class="toolbar-row">
+          <div style="font-size:13.5px;font-weight:800;">Daftar Part Teknisi <span style="font-size:11px;font-weight:500;color:var(--muted);">(Klik part untuk input QTY SO)</span></div>
+          <div class="filter-group">
+            <input id="filterQuery" type="search" placeholder="Cari Part / Deskripsi..." oninput="renderSoTable()" />
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <div id="soTableBody" class="so-item-list">
+            <div class="so-empty-msg">Memuat data part...</div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL INPUT & KONFIRMASI QTY SO -->
+  <div id="modalSoInput" class="modal-backdrop" onclick="if(event.target===this) closeModal('modalSoInput')">
+    <div class="modal-box">
+      <div class="modal-head">
+        <span id="modalSoInputTitle">📦 Input QTY SO Part</span>
+        <button type="button" class="btn btn-sm btn-soft" onclick="closeModal('modalSoInput')">✕</button>
+      </div>
+      <div id="soStepInput">
+        <form id="soInputForm" novalidate onsubmit="handleSoInputSaveClick(event)">
+          <div class="modal-body">
+            <div id="soInputDetailGrid" class="detail-grid"></div>
+            <div class="form-field" style="margin-bottom:6px;">
+              <label for="soInputQty">QTY SO (Jumlah Fisik) *</label>
+              <div class="so-qty-input-row">
+                <input id="soInputQty" type="text" inputmode="decimal" autocomplete="off" placeholder="Masukkan jumlah fisik..." />
+                <button type="button" id="btnSoMatchAvail" class="btn btn-soft" onclick="fillQtyEqualAvail()" title="Samakan dengan Qty Available" aria-label="Samakan dengan Qty Available"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></button>
+              </div>
+            </div>
+            <div id="soInputErr" class="hint-err"></div>
+          </div>
+          <div class="modal-foot">
+            <button type="button" class="btn btn-soft" onclick="closeModal('modalSoInput')">Batal</button>
+            <button type="button" id="btnSoInputSave" class="btn btn-primary" onclick="handleSoInputSaveClick(event)">Simpan</button>
+          </div>
+        </form>
+      </div>
+      <div id="soStepConfirm" style="display:none;">
+        <div class="modal-body" style="text-align:center;">
+          <div id="soConfirmSummary" class="detail-grid" style="text-align:left;margin-bottom:4px;"></div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" id="btnSoConfirmBack" class="btn btn-soft" onclick="backToSoInputStep()">Kembali</button>
+          <button type="button" id="btnSoConfirmYes" class="btn btn-primary" onclick="confirmSaveSoQtyOnline()">Simpan</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL GANTI PASSWORD -->
+  <div id="modalChangePsw" class="modal-backdrop" onclick="if(event.target===this) closeModal('modalChangePsw')">
+    <div class="modal-box">
+      <div class="modal-head">
+        <span>🔑 Ganti Password</span>
+        <button type="button" class="btn btn-sm btn-soft" onclick="closeModal('modalChangePsw')">✕</button>
+      </div>
+      <form id="changePswForm" onsubmit="handleChangePswSubmit(event)">
+        <div class="modal-body">
+          <div class="form-field">
+            <label for="cpswOld">Password Lama *</label>
+            <input id="cpswOld" type="password" required />
+          </div>
+          <div class="form-field">
+            <label for="cpswNew">Password Baru *</label>
+            <input id="cpswNew" type="password" minlength="3" required />
+          </div>
+          <div class="form-field" style="margin-bottom:4px;">
+            <label for="cpswConfirm">Konfirmasi Password Baru *</label>
+            <input id="cpswConfirm" type="password" minlength="3" required />
+          </div>
+          <div id="cpswErr" class="hint-err"></div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-soft" onclick="closeModal('modalChangePsw')">Batal</button>
+          <button type="submit" id="btnCpswSave" class="btn btn-primary">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- LOADING POPUP OVERLAY -->
+  <div id="loadingOverlay" class="loading-backdrop" role="status" aria-live="polite">
+    <div class="loading-card">
+      <div class="spinner"></div>
+      <div id="loadingOverlayMsg" class="loading-msg">Memuat data...</div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbxy_NOfFpLJrWBEeTNkNnFzvzNOQINFs0dBT_n3_S34yz4SlYC7XH3anjh8LEVI1azQnA/exec";
+    const LS_SESSION_KEY = "so_part_session_v1";
+    const LS_GAS_URL_KEY = "so_part_gas_url_v1";
+
+    let currentSession = null;
+    let soRows = [];
+    let _renderedSoRows = [];
+    let activeStatusFilter = "BELUM";
+    let stockUpdatedAt = "";
+    let pollTimer = null;
+    let _activeSoRow = null;
+    let _pendingConfirmQty = null;
+
+    const SO_MODAL_IDS = ["modalSoInput", "modalChangePsw"];
+    let _lockedScrollY = 0;
+    let _modalStack = [];
+    let _skipNextPop = 0;
+
+    function _syncScrollLock() {
+      const hasOpen = !!document.querySelector(".modal-backdrop.open, .loading-backdrop.open");
+      if (hasOpen) {
+        if (!document.body.classList.contains("modal-open")) {
+          _lockedScrollY = window.scrollY || window.pageYOffset || 0;
+          document.body.style.top = `-${_lockedScrollY}px`;
+          document.body.classList.add("modal-open");
+        }
+      } else if (document.body.classList.contains("modal-open")) {
+        document.body.classList.remove("modal-open");
+        const restoreY = _lockedScrollY;
+        document.body.style.top = "";
+        _lockedScrollY = 0;
+        window.scrollTo(0, restoreY);
+      }
+    }
+
+    function showLoading(msg = "Memuat data...") {
+      const ov = document.getElementById("loadingOverlay");
+      const txt = document.getElementById("loadingOverlayMsg");
+      if (txt) txt.textContent = String(msg || "Memuat data...");
+      if (ov) ov.classList.add("open");
+      _syncScrollLock();
+    }
+
+    function hideLoading() {
+      const ov = document.getElementById("loadingOverlay");
+      if (ov) ov.classList.remove("open");
+      _syncScrollLock();
+    }
+
+    function getGasUrl() {
+      try {
+        const qp = new URLSearchParams(window.location.search || "");
+        const fromQ = (qp.get("gas") || "").trim();
+        if (fromQ) {
+          localStorage.setItem(LS_GAS_URL_KEY, fromQ);
+          return fromQ;
+        }
+        const saved = (localStorage.getItem(LS_GAS_URL_KEY) || "").trim();
+        if (saved) return saved;
+      } catch (_) {}
+      return DEFAULT_GAS_URL;
+    }
+
+    function fmtNum(v) {
+      if (v === null || v === undefined || v === "") return "-";
+      const n = Number(v);
+      if (!Number.isFinite(n)) return "-";
+      return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(2)));
+    }
+
+    function esc(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    let toastTimer = null;
+    function showToast(msg, ms = 2800) {
+      const el = document.getElementById("toast");
+      el.textContent = String(msg || "");
+      el.classList.add("show");
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), ms);
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const wasOpen = el.classList.contains("open");
+      el.classList.add("open");
+      _modalStack = _modalStack.filter((x) => x !== id);
+      _modalStack.push(id);
+      _syncScrollLock();
+      if (!wasOpen) {
+        try {
+          if (window.location.protocol !== "file:") {
+            history.pushState({ soModal: id }, "", `#modal-${encodeURIComponent(id)}`);
+          } else if (window.location.hash !== `#modal-${id}`) {
+            window.location.hash = `#modal-${id}`;
+          }
+        } catch (_) {}
+      }
+    }
+
+    function closeModal(id, fromPop = false) {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove("open");
+      _modalStack = _modalStack.filter((x) => x !== id);
+      _syncScrollLock();
+      if (!fromPop) {
+        try {
+          if (window.location.protocol !== "file:" && history.state && history.state.soModal === id) {
+            _skipNextPop++;
+            setTimeout(() => { if (_skipNextPop > 0) _skipNextPop--; }, 300);
+            window.history.back();
+          } else if (window.location.protocol === "file:" && window.location.hash === `#modal-${id}`) {
+            _skipNextPop++;
+            setTimeout(() => { if (_skipNextPop > 0) _skipNextPop--; }, 300);
+            window.history.back();
+          }
+        } catch (_) {}
+      }
+    }
+
+    function _getTopOpenModalId() {
+      for (let i = _modalStack.length - 1; i >= 0; i--) {
+        const el = document.getElementById(_modalStack[i]);
+        if (el && el.classList.contains("open")) return _modalStack[i];
+      }
+      for (const id of SO_MODAL_IDS) {
+        const el = document.getElementById(id);
+        if (el && el.classList.contains("open")) return id;
+      }
+      return "";
+    }
+
+    window.addEventListener("popstate", () => {
+      if (_skipNextPop > 0) { _skipNextPop--; return; }
+      const topId = _getTopOpenModalId();
+      if (topId) closeModal(topId, true);
+    });
+
+    window.addEventListener("hashchange", () => {
+      if (_skipNextPop > 0) { _skipNextPop--; return; }
+      if (window.location.protocol === "file:") {
+        const topId = _getTopOpenModalId();
+        if (topId && window.location.hash !== `#modal-${topId}`) closeModal(topId, true);
+      }
+    });
+
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape") {
+        const topId = _getTopOpenModalId();
+        if (topId) closeModal(topId, false);
+      }
+    });
+
+    document.addEventListener("touchmove", (ev) => {
+      if (!document.body.classList.contains("modal-open")) return;
+      if (!ev.target || !ev.target.closest || !ev.target.closest(".modal-body")) {
+        if (ev.cancelable) ev.preventDefault();
+      }
+    }, { passive: false });
+
+    function jsonpCall(baseUrl, params) {
+      return new Promise((resolve, reject) => {
+        const cbName = "__soPartJsonp_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+        const u = new URL(baseUrl);
+        Object.entries(params || {}).forEach(([k, v]) => {
+          if (v !== undefined && v !== null) u.searchParams.set(k, String(v));
+        });
+        u.searchParams.set("callback", cbName);
+        u.searchParams.set("_ts", String(Date.now()));
+        const sc = document.createElement("script");
+        let done = false;
+        const cleanup = () => {
+          try { delete window[cbName]; } catch (_) { window[cbName] = undefined; }
+          if (sc.parentNode) sc.parentNode.removeChild(sc);
+        };
+        const timer = setTimeout(() => {
+          if (done) return;
+          done = true;
+          cleanup();
+          reject(new Error("Timeout menghubungi server"));
+        }, 14000);
+        window[cbName] = (data) => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          cleanup();
+          resolve(data);
+        };
+        sc.onerror = () => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          cleanup();
+          reject(new Error("Gagal terhubung ke server"));
+        };
+        sc.src = u.toString();
+        document.body.appendChild(sc);
+      });
+    }
+
+    async function gasRpc(action, payload = {}, preferGet = false) {
+      const url = getGasUrl();
+      if (!url) throw new Error("URL server belum diatur");
+      if (preferGet) {
+        try {
+          const u = new URL(url);
+          u.searchParams.set("action", action);
+          Object.entries(payload || {}).forEach(([k, v]) => {
+            if (v !== undefined && v !== null) u.searchParams.set(k, String(v));
+          });
+          u.searchParams.set("_ts", String(Date.now()));
+          const r = await fetch(u.toString(), { cache: "no-store", credentials: "omit", redirect: "follow" });
+          const txt = await r.text();
+          if (txt.trim().startsWith("{")) return JSON.parse(txt);
+        } catch (_) {}
+        return await jsonpCall(url, { action, ...payload });
+      }
+      try {
+        const resp = await fetch(url, {
+          method: "POST",
+          credentials: "omit",
+          redirect: "follow",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action, ...payload }),
+        });
+        const txt = (await resp.text()).replace(/^\ufeff/, "").trim();
+        if (txt.startsWith("{")) return JSON.parse(txt);
+      } catch (_) {}
+      return await jsonpCall(url, { action, ...payload });
+    }
+
+    function loadSavedSession() {
+      try {
+        const raw = localStorage.getItem(LS_SESSION_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.nik) return parsed;
+      } catch (_) {}
+      return null;
+    }
+
+    function saveSession(user) {
+      currentSession = user;
+      try {
+        if (user) localStorage.setItem(LS_SESSION_KEY, JSON.stringify(user));
+        else localStorage.removeItem(LS_SESSION_KEY);
+      } catch (_) {}
+    }
+
+    async function handleLoginSubmit(ev) {
+      ev.preventDefault();
+      const nik = (document.getElementById("loginNik").value || "").trim();
+      const psw = document.getElementById("loginPassword").value || "";
+      const errEl = document.getElementById("loginError");
+      const btn = document.getElementById("btnLoginSubmit");
+      errEl.textContent = "";
+      btn.disabled = true;
+      showLoading("Memeriksa login USER SO...");
+      try {
+        const res = await gasRpc("so_part_login", { nik, password: psw });
+        if (!res || !res.ok || !res.user) {
+          errEl.textContent = (res && res.error) || "Login gagal. Periksa NIK & Password.";
+          return;
+        }
+        saveSession(res.user);
+        enterAuthenticatedView();
+        await refreshSoList(true, true, false);
+        showToast(`Selamat datang, ${res.user.nama}`);
+      } catch (e) {
+        errEl.textContent = String(e?.message || e);
+      } finally {
+        btn.disabled = false;
+        hideLoading();
+      }
+    }
+
+    function logoutUser() {
+      saveSession(null);
+      soRows = [];
+      _renderedSoRows = [];
+      activeStatusFilter = "BELUM";
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      document.body.classList.remove("is-auth");
+      document.getElementById("mainSection").style.display = "none";
+      document.getElementById("topBarActions").style.display = "none";
+      document.getElementById("loginSection").style.display = "block";
+      document.getElementById("loginPassword").value = "";
+      showToast("Anda telah keluar");
+    }
+
+    function enterAuthenticatedView() {
+      if (!currentSession) return;
+      document.body.classList.add("is-auth");
+      document.getElementById("loginSection").style.display = "none";
+      document.getElementById("mainSection").style.display = "flex";
+      document.getElementById("topBarActions").style.display = "flex";
+      document.getElementById("userNamaText").textContent = currentSession.nama || currentSession.nik;
+      document.getElementById("userNikText").textContent = currentSession.nik || "-";
+      document.getElementById("userSitePill").textContent = `SITE: ${currentSession.site || "TSM"}`;
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(() => {
+        if (document.visibilityState !== "hidden") {
+          refreshSoList(false, true, false);
+        }
+      }, 30000);
+    }
+
+    async function refreshSoList(showLoaderToast = false, silent = false, withPopupLoader = showLoaderToast) {
+      if (!currentSession || !currentSession.nik) return;
+      const btn = document.getElementById("btnRefreshData");
+      if (btn && showLoaderToast) btn.disabled = true;
+      if (withPopupLoader) showLoading("Memuat daftar SO PART...");
+      try {
+        const res = await gasRpc("so_part_list", {
+          site: currentSession.site || "TSM",
+          nik: currentSession.nik,
+          nama: currentSession.nama || "",
+        }, true);
+        if (!res || !res.ok) {
+          if (!silent) showToast((res && res.error) || "Gagal memuat data SO PART");
+          return;
+        }
+        if (res.stock_updated_at !== undefined) {
+          stockUpdatedAt = String(res.stock_updated_at || "").trim();
+        }
+        soRows = Array.isArray(res.rows) ? res.rows : [];
+        renderSoTable();
+        if (showLoaderToast && !silent) showToast("Daftar part diperbarui");
+      } catch (e) {
+        if (!silent) showToast(String(e?.message || e));
+      } finally {
+        if (btn) btn.disabled = false;
+        if (withPopupLoader) hideLoading();
+      }
+    }
+
+    function setSoStatusFilter(st) {
+      activeStatusFilter = String(st || "BELUM").toUpperCase();
+      renderSoTable();
+    }
+
+    function renderSoTable() {
+      const listEl = document.getElementById("soTableBody");
+      const stFilter = String(activeStatusFilter || "BELUM").toUpperCase();
+      document.querySelectorAll(".stats-grid .stat-box").forEach((box) => {
+        const bf = String(box.getAttribute("data-filter") || "").toUpperCase();
+        box.classList.toggle("active", bf === stFilter);
+      });
+      const q = (document.getElementById("filterQuery").value || "").trim().toLowerCase();
+      const updPill = document.getElementById("soStockUpdatedPill");
+      if (updPill) {
+        const firstRowUpd = (soRows.find((x) => x && x.stock_updated_at) || {}).stock_updated_at || "";
+        const updTxt = stockUpdatedAt || String(firstRowUpd || "").trim();
+        updPill.textContent = updTxt || "-";
+      }
+
+      let scanned = 0, pending = 0, selisihCnt = 0;
+      for (const r of soRows) {
+        if (r.has_so) {
+          scanned++;
+          if (Math.abs(Number(r.selisih) || 0) > 0.0001) selisihCnt++;
+        } else {
+          pending++;
+        }
+      }
+      document.getElementById("statTotalPart").textContent = String(soRows.length);
+      document.getElementById("statScannedPart").textContent = String(scanned);
+      document.getElementById("statPendingPart").textContent = String(pending);
+      document.getElementById("statSelisihPart").textContent = String(selisihCnt);
+
+      const filtered = soRows.filter((r) => {
+        if (stFilter === "BELUM" && r.has_so) return false;
+        if (stFilter === "SUDAH" && !r.has_so) return false;
+        if (stFilter === "SELISIH" && (!r.has_so || Math.abs(Number(r.selisih) || 0) <= 0.0001)) return false;
+        if (q) {
+          const hay = `${r.part} ${r.deskripsi_part} ${r.deskripsi_lokasi} ${r.nama_teknisi}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+      _renderedSoRows = filtered;
+
+      if (!filtered.length) {
+        const emptyTxt = (soRows.length > 0 && stFilter === "BELUM" && !q)
+          ? "Semua part sudah selesai di-SO! Ketuk kotak <b>Sudah SO</b> / <b>Total Part</b> jika ingin meninjau atau mengubah input."
+          : "Tidak ada daftar part pada filter ini.";
+        listEl.innerHTML = `<div class="so-empty-msg">${emptyTxt}</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map((r, idx) => {
+        const hasDiff = r.has_so && Math.abs(Number(r.selisih) || 0) > 0.0001;
+        const rowCls = hasDiff ? "row-selisih" : (r.has_so ? "row-done" : "");
+        const subSo = r.has_so ? `<div class="so-item-so-sub">SO: ${esc(fmtNum(r.qty_so))}</div>` : "";
+        return `<div class="so-item-row ${rowCls}" role="button" tabindex="0" onclick="openSoInputModalByIdx(${idx})">
+          <div class="so-item-left">
+            <div class="so-item-part">${esc(r.part || "-")}</div>
+            <div class="so-item-desc">${esc(r.deskripsi_part || "-")}</div>
+          </div>
+          <div class="so-item-right">
+            <div class="so-item-qty">${esc(fmtNum(r.qty_available))}</div>
+            ${subSo}
+          </div>
+        </div>`;
+      }).join("");
+    }
+
+    function openSoInputModalByIdx(idx) {
+      const row = _renderedSoRows[idx];
+      if (!row) return;
+      openSoInputModal(row.key_so);
+    }
+
+    function _setSoModalStep(step) {
+      const isConfirm = step === "confirm";
+      const stepIn = document.getElementById("soStepInput");
+      const stepConf = document.getElementById("soStepConfirm");
+      const titleEl = document.getElementById("modalSoInputTitle");
+      if (stepIn) stepIn.style.display = isConfirm ? "none" : "flex";
+      if (stepConf) stepConf.style.display = isConfirm ? "flex" : "none";
+      if (titleEl) titleEl.textContent = isConfirm ? "✅ Konfirmasi Simpan QTY SO" : "📦 Input QTY SO Part";
+    }
+
+    function backToSoInputStep() {
+      _setSoModalStep("input");
+      const inp = document.getElementById("soInputQty");
+      setTimeout(() => { inp?.focus(); }, 50);
+    }
+
+    function openSoInputModal(keySo) {
+      const row = soRows.find((r) => r.key_so === keySo);
+      if (!row) return;
+      _activeSoRow = row;
+      _pendingConfirmQty = null;
+      _setSoModalStep("input");
+      document.getElementById("soInputErr").textContent = "";
+      document.getElementById("soInputDetailGrid").innerHTML = `
+        <div class="detail-lbl">Lokasi</div><div class="detail-val">${esc(row.deskripsi_lokasi || "-")}</div>
+        <div class="detail-lbl">Teknisi</div><div class="detail-val">${esc(row.nama_teknisi || "-")}</div>
+        <div class="detail-lbl">Kode Part</div><div class="detail-val" style="color:var(--primary);">${esc(row.part || "-")}</div>
+        <div class="detail-lbl">Deskripsi Part</div><div class="detail-val">${esc(row.deskripsi_part || "-")}</div>
+        <div class="detail-lbl">Qty Available</div><div class="detail-val">${esc(fmtNum(row.qty_available))} ${esc(row.uom || "EA")}</div>
+      `;
+      const inp = document.getElementById("soInputQty");
+      inp.value = row.has_so ? String(row.qty_so) : "";
+      openModal("modalSoInput");
+      setTimeout(() => { inp.focus(); inp.select(); }, 80);
+    }
+
+    function fillQtyEqualAvail() {
+      if (!_activeSoRow) return;
+      const inp = document.getElementById("soInputQty");
+      if (inp) {
+        inp.value = String(Number(_activeSoRow.qty_available) || 0);
+        inp.focus();
+      }
+    }
+
+    function handleSoInputSaveClick(ev) {
+      if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
+      if (!_activeSoRow) return;
+      const errEl = document.getElementById("soInputErr");
+      errEl.textContent = "";
+      const inp = document.getElementById("soInputQty");
+      const raw = String(inp?.value || "").trim().replace(",", ".");
+      if (raw === "") {
+        errEl.textContent = "QTY SO wajib diisi!";
+        showToast("Isi QTY SO terlebih dahulu");
+        errEl.scrollIntoView({ block: "nearest" });
+        return;
+      }
+      const num = Number(raw);
+      if (!Number.isFinite(num) || num < 0) {
+        errEl.textContent = "QTY SO harus angka >= 0!";
+        showToast("QTY SO harus angka >= 0");
+        errEl.scrollIntoView({ block: "nearest" });
+        return;
+      }
+      if (inp && typeof inp.blur === "function") inp.blur();
+      _pendingConfirmQty = num;
+      const avail = Number(_activeSoRow.qty_available) || 0;
+      const sel = num - avail;
+      const selStr = (sel > 0 ? "+" : "") + fmtNum(sel);
+      document.getElementById("soConfirmSummary").innerHTML = `
+        <div class="detail-lbl">Kode Part</div><div class="detail-val">${esc(_activeSoRow.part)}</div>
+        <div class="detail-lbl">Lokasi</div><div class="detail-val">${esc(_activeSoRow.deskripsi_lokasi || "-")}</div>
+        <div class="detail-lbl">Qty Available</div><div class="detail-val">${esc(fmtNum(avail))}</div>
+        <div class="detail-lbl">Qty SO</div><div class="detail-val" style="color:var(--primary);font-size:14px;">${esc(fmtNum(num))}</div>
+        <div class="detail-lbl">Selisih</div><div class="detail-val" style="color:${Math.abs(sel) > 0.0001 ? '#dc2626' : '#15803d'};">${esc(selStr)}</div>
+      `;
+      _setSoModalStep("confirm");
+    }
+
+    async function confirmSaveSoQtyOnline() {
+      if (!_activeSoRow || _pendingConfirmQty === null) return;
+      const row = _activeSoRow;
+      const qtyVal = _pendingConfirmQty;
+      const soBy = String(currentSession?.nik || currentSession?.nama || "TEKNISI").trim();
+      const btnYes = document.getElementById("btnSoConfirmYes");
+      const btnBack = document.getElementById("btnSoConfirmBack");
+      if (btnYes) btnYes.disabled = true;
+      if (btnBack) btnBack.disabled = true;
+      showLoading("Menyimpan...");
+      try {
+        const res = await gasRpc("so_part_save_qty", {
+          key_so: row.key_so,
+          site: row.site || "TSM",
+          deskripsi_lokasi: row.deskripsi_lokasi || "",
+          part: row.part || "",
+          nik: row.nik || "",
+          qty_so: qtyVal,
+          so_by: soBy,
+        }, false);
+        if (!res || !res.ok) {
+          showToast(`❌ Gagal menyimpan: ${(res && res.error) || "Server tidak merespons"}`, 3500);
+          return;
+        }
+        const idx = soRows.findIndex((x) => x.key_so === row.key_so);
+        if (idx >= 0) {
+          const avail = Number(soRows[idx].qty_available) || 0;
+          soRows[idx] = {
+            ...soRows[idx],
+            qty_so: qtyVal,
+            has_so: true,
+            selisih: qtyVal - avail,
+            so_by: res.so_by || soBy,
+            so_at: res.so_at || "",
+          };
+        }
+        _pendingConfirmQty = null;
+        _activeSoRow = null;
+        _setSoModalStep("input");
+        closeModal("modalSoInput", false);
+        renderSoTable();
+        showToast("Data berhasil disimpan", 1000);
+      } catch (e) {
+        showToast(`❌ Gagal menyimpan: ${String(e?.message || e || "Koneksi server gagal")}`, 3500);
+      } finally {
+        if (btnYes) btnYes.disabled = false;
+        if (btnBack) btnBack.disabled = false;
+        hideLoading();
+      }
+    }
+
+    function openChangePasswordModal() {
+      document.getElementById("cpswOld").value = "";
+      document.getElementById("cpswNew").value = "";
+      document.getElementById("cpswConfirm").value = "";
+      document.getElementById("cpswErr").textContent = "";
+      openModal("modalChangePsw");
+    }
+
+    async function handleChangePswSubmit(ev) {
+      ev.preventDefault();
+      if (!currentSession) return;
+      const oldP = document.getElementById("cpswOld").value || "";
+      const newP = document.getElementById("cpswNew").value || "";
+      const confP = document.getElementById("cpswConfirm").value || "";
+      const errEl = document.getElementById("cpswErr");
+      const btn = document.getElementById("btnCpswSave");
+      errEl.textContent = "";
+      if (newP !== confP) { errEl.textContent = "Konfirmasi password baru tidak sama"; return; }
+      btn.disabled = true;
+      showLoading("Menyimpan password baru...");
+      try {
+        const res = await gasRpc("so_part_change_password", {
+          nik: currentSession.nik,
+          old_password: oldP,
+          new_password: newP,
+        });
+        if (!res || !res.ok) {
+          errEl.textContent = (res && res.error) || "Gagal mengganti password";
+          return;
+        }
+        closeModal("modalChangePsw");
+        showToast("Password berhasil diganti");
+      } catch (e) {
+        errEl.textContent = String(e?.message || e);
+      } finally {
+        btn.disabled = false;
+        hideLoading();
+      }
+    }
+
+    const SVG_EYE_SHOW = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+    const SVG_EYE_HIDE = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+
+    function _setPasswordFieldMasked(inp, masked) {
+      if (!inp) return;
+      inp.type = masked ? "password" : "text";
+      const btn = inp.parentElement?.querySelector(".psw-eye-btn");
+      if (btn) {
+        btn.innerHTML = masked ? SVG_EYE_SHOW : SVG_EYE_HIDE;
+        btn.title = masked ? "Lihat Password" : "Sembunyikan Password";
+        btn.setAttribute("aria-label", btn.title);
+      }
+    }
+
+    function _initPasswordEyeToggles() {
+      document.querySelectorAll('input[type="password"]').forEach((inp) => {
+        if (inp.closest(".psw-wrap")) return;
+        const wrap = document.createElement("div");
+        wrap.className = "psw-wrap";
+        inp.parentNode.insertBefore(wrap, inp);
+        wrap.appendChild(inp);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "psw-eye-btn";
+        btn.innerHTML = SVG_EYE_SHOW;
+        btn.title = "Lihat Password";
+        btn.setAttribute("aria-label", "Lihat Password");
+        btn.onclick = () => _setPasswordFieldMasked(inp, inp.type !== "password");
+        wrap.appendChild(btn);
+      });
+    }
+
+    (function init() {
+      try { localStorage.removeItem("so_part_pending_queue_v1"); } catch (_) {}
+      _initPasswordEyeToggles();
+      const saved = loadSavedSession();
+      if (saved) {
+        currentSession = saved;
+        enterAuthenticatedView();
+        refreshSoList(false, true, true);
+      }
+    })();
+  </script>
+</body>
+</html>
