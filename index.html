@@ -525,7 +525,7 @@
         <div class="brand-icon">📦</div>
         <div>
           <h1>SO PART</h1>
-          <small id="topSubTitle">Stock Opname Sparepart Teknisi (TSM) • v3.1</small>
+          <small id="topSubTitle">Stock Opname Sparepart Teknisi (TSM)</small>
         </div>
       </div>
       <div class="top-actions" id="topBarActions" style="display:none;">
@@ -554,6 +554,10 @@
         </div>
         <div id="loginError" class="hint-err"></div>
         <button id="btnLoginSubmit" type="submit" class="btn btn-primary" style="width:100%;margin-top:6px;">🔐 Masuk</button>
+        <div style="margin-top:12px;padding-top:12px;border-top:1px dashed var(--border);display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <span style="font-size:12px;color:var(--muted);">Belum punya akun SO PART?</span>
+          <button type="button" id="btnOpenRegister" class="btn btn-soft btn-sm" onclick="openRegisterModal()">📝 Daftar</button>
+        </div>
       </form>
     </section>
 
@@ -596,7 +600,7 @@
           <div class="filter-group">
             <input id="filterQuery" type="search" placeholder="Cari Part / Deskripsi..." oninput="renderSoTable()" />
           </div>
-          <div class="so-tap-hint">Klik 2x untuk mengisi hasil SO</div>
+          <div class="so-tap-hint">Klik 1x untuk mengisi hasil SO</div>
         </div>
 
         <div class="table-wrap">
@@ -677,6 +681,57 @@
     </div>
   </div>
 
+  <!-- MODAL DAFTAR AKUN SO PART BARU -->
+  <div id="modalRegisterUser" class="modal-backdrop" onclick="if(event.target===this) closeModal('modalRegisterUser')">
+    <div class="modal-box">
+      <div class="modal-head">
+        <span>📝 Daftar Akun SO PART</span>
+        <button type="button" class="btn btn-sm btn-soft" onclick="closeModal('modalRegisterUser')">✕</button>
+      </div>
+      <form id="registerForm" onsubmit="handleRegisterSubmit(event)">
+        <div class="modal-body">
+          <div class="form-field">
+            <label for="regNik">NIK *</label>
+            <input id="regNik" type="text" placeholder="Contoh: 02002102" autocomplete="off" required />
+          </div>
+          <div class="form-field">
+            <label for="regNama">Nama Lengkap *</label>
+            <input id="regNama" type="text" placeholder="Nama lengkap karyawan" style="text-transform:uppercase;" autocomplete="off" required />
+          </div>
+          <div class="form-field">
+            <label for="regSite">Site</label>
+            <input id="regSite" type="text" value="TSM" readonly style="background:#f1f5f9;font-weight:700;color:#475569;cursor:not-allowed;" />
+          </div>
+          <div class="form-field">
+            <label for="regJabatan">Jabatan *</label>
+            <input id="regJabatan" type="text" list="regJabatanList" value="TEKNISI" placeholder="TEKNISI / DRIVER / HELPER / STAFF PART" style="text-transform:uppercase;" autocomplete="off" required />
+            <datalist id="regJabatanList">
+              <option value="TEKNISI"></option>
+              <option value="DRIVER"></option>
+              <option value="HELPER"></option>
+              <option value="STAFF PART"></option>
+              <option value="CS"></option>
+              <option value="ADMIN"></option>
+            </datalist>
+          </div>
+          <div class="form-field">
+            <label for="regPassword">Password *</label>
+            <input id="regPassword" type="password" minlength="3" placeholder="Minimal 3 karakter" autocomplete="new-password" required />
+          </div>
+          <div class="form-field" style="margin-bottom:4px;">
+            <label for="regPasswordConfirm">Konfirmasi Password *</label>
+            <input id="regPasswordConfirm" type="password" minlength="3" placeholder="Ulangi password" autocomplete="new-password" required />
+          </div>
+          <div id="regError" class="hint-err"></div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-soft" onclick="closeModal('modalRegisterUser')">Batal</button>
+          <button type="submit" id="btnRegisterSubmit" class="btn btn-primary">Daftar Sekarang</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- LOADING POPUP OVERLAY -->
   <div id="loadingOverlay" class="loading-backdrop" role="status" aria-live="polite">
     <div class="loading-card">
@@ -701,7 +756,7 @@
     let _activeSoRow = null;
     let _pendingConfirmQty = null;
 
-    const SO_MODAL_IDS = ["modalSoInput", "modalChangePsw"];
+    const SO_MODAL_IDS = ["modalSoInput", "modalChangePsw", "modalRegisterUser"];
     let _lockedScrollY = 0;
     let _modalStack = [];
     let _skipNextPop = 0;
@@ -971,6 +1026,69 @@
       }
     }
 
+    function _normNikCompare(v) {
+      const s = String(v || "").replace(/^'+/, "").trim().toUpperCase();
+      return /^\d+$/.test(s) ? (s.replace(/^0+/, "") || "0") : s;
+    }
+
+    function openRegisterModal() {
+      document.getElementById("registerForm").reset();
+      document.getElementById("regSite").value = "TSM";
+      document.getElementById("regJabatan").value = "TEKNISI";
+      document.getElementById("regError").textContent = "";
+      const typedNik = (document.getElementById("loginNik")?.value || "").trim();
+      if (typedNik) document.getElementById("regNik").value = typedNik;
+      openModal("modalRegisterUser");
+      setTimeout(() => document.getElementById("regNik")?.focus(), 80);
+    }
+
+    async function handleRegisterSubmit(ev) {
+      ev.preventDefault();
+      const nik = (document.getElementById("regNik").value || "").trim().replace(/^'+/, "");
+      const nama = (document.getElementById("regNama").value || "").trim().toUpperCase();
+      const site = (document.getElementById("regSite").value || "TSM").trim().toUpperCase() || "TSM";
+      const jabatan = (document.getElementById("regJabatan").value || "TEKNISI").trim().toUpperCase() || "TEKNISI";
+      const psw = document.getElementById("regPassword").value || "";
+      const psw2 = document.getElementById("regPasswordConfirm").value || "";
+      const errEl = document.getElementById("regError");
+      const btn = document.getElementById("btnRegisterSubmit");
+      errEl.textContent = "";
+      if (!nik || !nama) { errEl.textContent = "NIK dan Nama Lengkap wajib diisi."; return; }
+      if (psw.length < 3) { errEl.textContent = "Password minimal 3 karakter."; return; }
+      if (psw !== psw2) { errEl.textContent = "Konfirmasi password tidak cocok."; return; }
+      btn.disabled = true;
+      showLoading("Mendaftarkan akun baru...");
+      try {
+        let res = await gasRpc("so_part_register", { nik, nama, site, jabatan, password: psw });
+        if (res && !res.ok && /unknown/i.test(String(res.error || ""))) {
+          const uRes = await gasRpc("so_part_users_list", {}, true).catch(() => null);
+          const uList = Array.isArray(uRes?.users) ? uRes.users : [];
+          const dup = uList.find((u) => _normNikCompare(u.nik) === _normNikCompare(nik));
+          if (dup) {
+            errEl.textContent = `NIK ${nik} sudah terdaftar di USER SO! Silakan login menggunakan password Anda.`;
+            return;
+          }
+          res = await gasRpc("so_part_user_save", { nik, nama, site, jabatan, status: "AKTIF", password: psw });
+        }
+        if (!res || !res.ok) {
+          errEl.textContent = (res && res.error) || "Gagal mendaftarkan akun baru.";
+          return;
+        }
+        const registeredUser = res.user || { nik, nama, site, jabatan, status: "AKTIF" };
+        closeModal("modalRegisterUser");
+        if (document.getElementById("loginNik")) document.getElementById("loginNik").value = registeredUser.nik || nik;
+        saveSession(registeredUser);
+        enterAuthenticatedView();
+        await refreshSoList(true, true, false);
+        showToast(`Pendaftaran berhasil! Selamat datang, ${registeredUser.nama}`);
+      } catch (e) {
+        errEl.textContent = String(e?.message || e);
+      } finally {
+        btn.disabled = false;
+        hideLoading();
+      }
+    }
+
     function logoutUser() {
       saveSession(null);
       soRows = [];
@@ -1102,20 +1220,10 @@
       }).join("");
     }
 
-    let _lastSoTapIdx = -1;
-    let _lastSoTapTs = 0;
     function handleSoRowClick(idx, el) {
-      const now = Date.now();
       document.querySelectorAll("#soTableBody .so-item-row.row-selected").forEach((n) => n.classList.remove("row-selected"));
       if (el) el.classList.add("row-selected");
-      if (_lastSoTapIdx === idx && (now - _lastSoTapTs) <= 550) {
-        _lastSoTapIdx = -1;
-        _lastSoTapTs = 0;
-        openSoInputModalByIdx(idx);
-        return;
-      }
-      _lastSoTapIdx = idx;
-      _lastSoTapTs = now;
+      openSoInputModalByIdx(idx);
     }
 
     function openSoInputModalByIdx(idx) {
