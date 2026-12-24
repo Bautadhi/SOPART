@@ -226,32 +226,27 @@
     .stat-val { font-size: 15px; font-weight: 800; margin-top: 2px; color: var(--text); }
     .toolbar-row {
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      flex-wrap: wrap;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 5px;
     }
-    .filter-group { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; flex: 1; min-width: 0; }
-    .filter-group select {
-      height: 33px;
-      padding: 0 8px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: #fff;
-      font: inherit;
-      font-size: 12px;
-      flex-shrink: 0;
-    }
+    .filter-group { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; }
     .filter-group input {
-      height: 33px;
-      padding: 0 9px;
+      width: 100%;
+      height: 36px;
+      padding: 0 10px;
       border: 1px solid var(--border);
       border-radius: 8px;
       background: #fff;
       font: inherit;
-      font-size: 12px;
+      font-size: 12.5px;
       flex: 1 1 auto;
       min-width: 0;
+    }
+    .so-tap-hint {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
     }
     .table-wrap {
       width: 100%;
@@ -276,9 +271,12 @@
       cursor: pointer;
       background: #fff;
       transition: background 0.12s;
+      touch-action: manipulation;
+      user-select: none;
     }
     .so-item-row:last-child { border-bottom: none; }
     .so-item-row:active, .so-item-row:hover { background: #f1f5f9; }
+    .so-item-row.row-selected { background: #e0f2fe; }
     .so-item-row.row-done { background: #f0fdf4; }
     .so-item-row.row-selisih { background: #fef2f2; }
     .so-item-left {
@@ -527,7 +525,7 @@
         <div class="brand-icon">📦</div>
         <div>
           <h1>SO PART</h1>
-          <small id="topSubTitle">Stock Opname Sparepart Teknisi (TSM) • v3.0</small>
+          <small id="topSubTitle">Stock Opname Sparepart Teknisi (TSM) • v3.1</small>
         </div>
       </div>
       <div class="top-actions" id="topBarActions" style="display:none;">
@@ -595,10 +593,10 @@
 
       <section class="card so-list-card">
         <div class="toolbar-row">
-          <div style="font-size:13.5px;font-weight:800;">Daftar Part Teknisi <span style="font-size:11px;font-weight:500;color:var(--muted);">(Klik part untuk input QTY SO)</span></div>
           <div class="filter-group">
             <input id="filterQuery" type="search" placeholder="Cari Part / Deskripsi..." oninput="renderSoTable()" />
           </div>
+          <div class="so-tap-hint">Klik 2x untuk mengisi hasil SO</div>
         </div>
 
         <div class="table-wrap">
@@ -1091,7 +1089,7 @@
         const hasDiff = r.has_so && Math.abs(Number(r.selisih) || 0) > 0.0001;
         const rowCls = hasDiff ? "row-selisih" : (r.has_so ? "row-done" : "");
         const subSo = r.has_so ? `<div class="so-item-so-sub">SO: ${esc(fmtNum(r.qty_so))}</div>` : "";
-        return `<div class="so-item-row ${rowCls}" role="button" tabindex="0" onclick="openSoInputModalByIdx(${idx})">
+        return `<div class="so-item-row ${rowCls}" role="button" tabindex="0" onclick="handleSoRowClick(${idx}, this)">
           <div class="so-item-left">
             <div class="so-item-part">${esc(r.part || "-")}</div>
             <div class="so-item-desc">${esc(r.deskripsi_part || "-")}</div>
@@ -1102,6 +1100,22 @@
           </div>
         </div>`;
       }).join("");
+    }
+
+    let _lastSoTapIdx = -1;
+    let _lastSoTapTs = 0;
+    function handleSoRowClick(idx, el) {
+      const now = Date.now();
+      document.querySelectorAll("#soTableBody .so-item-row.row-selected").forEach((n) => n.classList.remove("row-selected"));
+      if (el) el.classList.add("row-selected");
+      if (_lastSoTapIdx === idx && (now - _lastSoTapTs) <= 550) {
+        _lastSoTapIdx = -1;
+        _lastSoTapTs = 0;
+        openSoInputModalByIdx(idx);
+        return;
+      }
+      _lastSoTapIdx = idx;
+      _lastSoTapTs = now;
     }
 
     function openSoInputModalByIdx(idx) {
