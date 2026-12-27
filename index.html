@@ -748,12 +748,39 @@
     const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbxy_NOfFpLJrWBEeTNkNnFzvzNOQINFs0dBT_n3_S34yz4SlYC7XH3anjh8LEVI1azQnA/exec";
     const LS_SESSION_KEY = "so_part_session_v1";
     const LS_GAS_URL_KEY = "so_part_gas_url_v1";
+    const LS_SO_CONFIRM_KEY = "so_part_tsm_confirm_on_save_v1";
+
+    function _parseConfirmFlag(v, fb = true) {
+      if (v === undefined || v === null || v === "") return fb !== false;
+      if (typeof v === "boolean") return v;
+      if (typeof v === "number") return v !== 0;
+      const s = String(v).trim().toLowerCase();
+      if (s === "0" || s === "false" || s === "no" || s === "off" || s === "tidak") return false;
+      if (s === "1" || s === "true" || s === "yes" || s === "on" || s === "ya") return true;
+      return fb !== false;
+    }
+
+    function loadConfirmOnSavePref() {
+      try {
+        const raw = localStorage.getItem(LS_SO_CONFIRM_KEY);
+        if (raw !== null && raw !== "") return _parseConfirmFlag(raw, true);
+      } catch (_) {}
+      return true;
+    }
+
+    function saveConfirmOnSavePref(val) {
+      const next = _parseConfirmFlag(val, true);
+      soConfirmOnSave = next;
+      try { localStorage.setItem(LS_SO_CONFIRM_KEY, next ? "1" : "0"); } catch (_) {}
+      return next;
+    }
 
     let currentSession = null;
     let soRows = [];
     let _renderedSoRows = [];
     let activeStatusFilter = "BELUM";
     let stockUpdatedAt = "";
+    let soConfirmOnSave = loadConfirmOnSavePref();
     let pollTimer = null;
     let _activeSoRow = null;
     let _pendingConfirmQty = null;
@@ -1155,6 +1182,36 @@
         if (res.stock_updated_at !== undefined) {
           stockUpdatedAt = String(res.stock_updated_at || "").trim();
         }
+        if (res.confirm_on_save !== undefined) {
+          saveConfirmOnSavePref(res.confirm_on_save);
+        } else {
+          try {
+            const waCfg = await gasRpc("get_wa_config", { sheet: "WA_CONFIG" }, true).catch(() => null);
+            const waRows = Array.isArray(waCfg?.rows) ? waCfg.rows : (Array.isArray(waCfg?.wa_config) ? waCfg.wa_config : []);
+            for (const wr of waRows) {
+              if (!wr || typeof wr !== "object") continue;
+              let rk = "", rj = "";
+              if (Array.isArray(wr)) {
+                rk = String(wr[0] || "").trim().toUpperCase();
+                rj = String(wr[1] || "").trim();
+              } else {
+                const up = {};
+                for (const [k, v] of Object.entries(wr)) up[String(k || "").trim().toUpperCase()] = v;
+                rk = String(up.CONFIG_KEY || up.KEY || "").trim().toUpperCase();
+                rj = String(up.VALUE_JSON || up.CONFIG_JSON || up.JSON || "").trim();
+              }
+              if (rk === "SO_PART_CONFIG_TSM" && rj) {
+                try {
+                  const parsed = JSON.parse(rj);
+                  if (parsed && parsed.confirm_on_save !== undefined) {
+                    saveConfirmOnSavePref(parsed.confirm_on_save);
+                  }
+                } catch (_) {}
+                break;
+              }
+            }
+          } catch (_) {}
+        }
         soRows = Array.isArray(res.rows) ? res.rows : [];
         renderSoTable();
         if (showLoaderToast && !silent) showToast("Daftar part diperbarui");
@@ -1318,6 +1375,11 @@
       _pendingConfirmQty = num;
       const avail = Number(_activeSoRow.qty_available) || 0;
       const sel = num - avail;
+      const hasSelisih = Math.abs(sel) > 0.0001;
+      if (!soConfirmOnSave && !hasSelisih) {
+        confirmSaveSoQtyOnline();
+        return;
+      }
       const selStr = (sel > 0 ? "+" : "") + fmtNum(sel);
       document.getElementById("soConfirmSummary").innerHTML = `
         <div class="detail-lbl">Kode Part</div><div class="detail-val">${esc(_activeSoRow.part)}</div>
