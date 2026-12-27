@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=overlays-content" />
   <title>SO PART</title>
   <style>
     :root {
@@ -40,14 +40,13 @@
     }
     body.is-auth {
       height: 100vh;
-      height: 100dvh;
+      max-height: 100vh;
       overflow: hidden;
     }
     .app-wrap {
       width: 100%;
       max-width: 100%;
       min-height: 100vh;
-      min-height: 100dvh;
       margin: 0;
       padding: 8px;
       display: flex;
@@ -56,7 +55,7 @@
     }
     body.is-auth .app-wrap {
       height: 100vh;
-      height: 100dvh;
+      max-height: 100vh;
       overflow: hidden;
     }
     .topbar, .user-strip, .stats-grid, .toolbar-row { flex-shrink: 0; }
@@ -358,12 +357,16 @@
     .modal-backdrop {
       position: fixed;
       inset: 0;
+      width: 100vw;
+      height: 100vh;
+      max-height: 100vh;
       background: rgba(15, 23, 42, 0.56);
       display: none;
-      align-items: center;
+      align-items: flex-start;
       justify-content: center;
-      padding: 12px;
+      padding: max(18px, 4vh) 12px 12px;
       z-index: 1000;
+      overflow: hidden;
       overscroll-behavior: contain;
       touch-action: none;
     }
@@ -378,8 +381,7 @@
       border: 1px solid var(--border);
       box-shadow: 0 18px 40px rgba(15, 23, 42, 0.25);
       overflow: hidden;
-      max-height: 92vh;
-      max-height: 90dvh;
+      max-height: 88vh;
       display: flex;
       flex-direction: column;
       touch-action: pan-y;
@@ -1031,6 +1033,21 @@
       return /^\d+$/.test(s) ? (s.replace(/^0+/, "") || "0") : s;
     }
 
+    function _focusStationary(el, selectText = false) {
+      if (!el || typeof el.focus !== "function") return;
+      try {
+        el.focus({ preventScroll: true });
+      } catch (_) {
+        el.focus();
+      }
+      if (selectText && typeof el.select === "function") {
+        try { el.select(); } catch (_) {}
+      }
+      if (typeof window.scrollTo === "function") {
+        try { window.scrollTo(0, 0); } catch (_) {}
+      }
+    }
+
     function openRegisterModal() {
       document.getElementById("registerForm").reset();
       document.getElementById("regSite").value = "TSM";
@@ -1039,7 +1056,7 @@
       const typedNik = (document.getElementById("loginNik")?.value || "").trim();
       if (typedNik) document.getElementById("regNik").value = typedNik;
       openModal("modalRegisterUser");
-      setTimeout(() => document.getElementById("regNik")?.focus(), 80);
+      setTimeout(() => _focusStationary(document.getElementById("regNik")), 80);
     }
 
     async function handleRegisterSubmit(ev) {
@@ -1245,7 +1262,7 @@
     function backToSoInputStep() {
       _setSoModalStep("input");
       const inp = document.getElementById("soInputQty");
-      setTimeout(() => { inp?.focus(); }, 50);
+      setTimeout(() => _focusStationary(inp), 50);
     }
 
     function openSoInputModal(keySo) {
@@ -1265,7 +1282,7 @@
       const inp = document.getElementById("soInputQty");
       inp.value = row.has_so ? String(row.qty_so) : "";
       openModal("modalSoInput");
-      setTimeout(() => { inp.focus(); inp.select(); }, 80);
+      setTimeout(() => _focusStationary(inp, true), 80);
     }
 
     function fillQtyEqualAvail() {
@@ -1273,7 +1290,7 @@
       const inp = document.getElementById("soInputQty");
       if (inp) {
         inp.value = String(Number(_activeSoRow.qty_available) || 0);
-        inp.focus();
+        _focusStationary(inp);
       }
     }
 
@@ -1317,50 +1334,72 @@
       const row = _activeSoRow;
       const qtyVal = _pendingConfirmQty;
       const soBy = String(currentSession?.nik || currentSession?.nama || "TEKNISI").trim();
-      const btnYes = document.getElementById("btnSoConfirmYes");
-      const btnBack = document.getElementById("btnSoConfirmBack");
-      if (btnYes) btnYes.disabled = true;
-      if (btnBack) btnBack.disabled = true;
-      showLoading("Menyimpan...");
-      try {
-        const res = await gasRpc("so_part_save_qty", {
-          key_so: row.key_so,
-          site: row.site || "TSM",
-          deskripsi_lokasi: row.deskripsi_lokasi || "",
-          part: row.part || "",
-          nik: row.nik || "",
+      const idx = soRows.findIndex((x) => x.key_so === row.key_so);
+      const prevRowSnapshot = idx >= 0 ? { ...soRows[idx] } : null;
+      const saveSeq = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+
+      if (idx >= 0) {
+        const avail = Number(soRows[idx].qty_available) || 0;
+        soRows[idx] = {
+          ...soRows[idx],
           qty_so: qtyVal,
+          has_so: true,
+          selisih: qtyVal - avail,
           so_by: soBy,
-        }, false);
-        if (!res || !res.ok) {
-          showToast(`❌ Gagal menyimpan: ${(res && res.error) || "Server tidak merespons"}`, 3500);
-          return;
-        }
-        const idx = soRows.findIndex((x) => x.key_so === row.key_so);
-        if (idx >= 0) {
-          const avail = Number(soRows[idx].qty_available) || 0;
-          soRows[idx] = {
-            ...soRows[idx],
-            qty_so: qtyVal,
-            has_so: true,
-            selisih: qtyVal - avail,
-            so_by: res.so_by || soBy,
-            so_at: res.so_at || "",
-          };
-        }
-        _pendingConfirmQty = null;
-        _activeSoRow = null;
-        _setSoModalStep("input");
-        closeModal("modalSoInput", false);
-        renderSoTable();
-        showToast("Data berhasil disimpan", 1000);
-      } catch (e) {
-        showToast(`❌ Gagal menyimpan: ${String(e?.message || e || "Koneksi server gagal")}`, 3500);
-      } finally {
-        if (btnYes) btnYes.disabled = false;
-        if (btnBack) btnBack.disabled = false;
-        hideLoading();
+          so_at: "",
+          __pendingSaveSeq: saveSeq,
+        };
       }
+
+      _pendingConfirmQty = null;
+      _activeSoRow = null;
+      _setSoModalStep("input");
+      closeModal("modalSoInput", false);
+      renderSoTable();
+      showToast("Data berhasil disimpan", 1200);
+
+      (async () => {
+        try {
+          const res = await gasRpc("so_part_save_qty", {
+            key_so: row.key_so,
+            site: row.site || "TSM",
+            deskripsi_lokasi: row.deskripsi_lokasi || "",
+            part: row.part || "",
+            nik: row.nik || "",
+            qty_so: qtyVal,
+            so_by: soBy,
+          }, false);
+          const curIdx = soRows.findIndex((x) => x.key_so === row.key_so);
+          if (!res || !res.ok) {
+            if (curIdx >= 0 && prevRowSnapshot && soRows[curIdx].__pendingSaveSeq === saveSeq) {
+              soRows[curIdx] = prevRowSnapshot;
+              renderSoTable();
+            }
+            showToast(`❌ Gagal menyimpan (${row.part || "-"}): ${(res && res.error) || "Server tidak merespons"}`, 4000);
+            return;
+          }
+          if (curIdx >= 0 && soRows[curIdx].__pendingSaveSeq === saveSeq) {
+            const avail = Number(soRows[curIdx].qty_available) || 0;
+            soRows[curIdx] = {
+              ...soRows[curIdx],
+              qty_so: qtyVal,
+              has_so: true,
+              selisih: qtyVal - avail,
+              so_by: res.so_by || soBy,
+              so_at: res.so_at || "",
+            };
+            delete soRows[curIdx].__pendingSaveSeq;
+            renderSoTable();
+          }
+        } catch (e) {
+          const curIdx = soRows.findIndex((x) => x.key_so === row.key_so);
+          if (curIdx >= 0 && prevRowSnapshot && soRows[curIdx].__pendingSaveSeq === saveSeq) {
+            soRows[curIdx] = prevRowSnapshot;
+            renderSoTable();
+          }
+          showToast(`❌ Gagal menyimpan (${row.part || "-"}): ${String(e?.message || e || "Koneksi gagal")}`, 4000);
+        }
+      })();
     }
 
     function openChangePasswordModal() {
