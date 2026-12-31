@@ -346,13 +346,19 @@
       font-weight: 500;
       color: var(--muted);
     }
-    #btnSoMatchAvail {
+    #btnSoMatchAvail,
+    #btnSoOpenCamera {
       height: 40px;
       width: 40px;
       min-width: 40px;
       padding: 0;
       border-radius: 8px;
       flex-shrink: 0;
+    }
+    #btnSoOpenCamera.has-pic {
+      background: #e0f2fe;
+      border-color: #38bdf8;
+      color: #0369a1;
     }
     .modal-backdrop {
       position: fixed;
@@ -372,6 +378,7 @@
     }
     .modal-backdrop.open { display: flex; }
     #modalSoInput { z-index: 2500; }
+    #modalSoPhotoLightbox { z-index: 2650; padding: 8px; align-items: center; background: rgba(2, 6, 23, 0.88); }
     #loadingOverlay { z-index: 2700; }
     .modal-box {
       width: 100%;
@@ -494,15 +501,131 @@
     .so-pic-badge {
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 3px;
-      font-size: 10.5px;
+      font-size: 11px;
       font-weight: 700;
       color: #0369a1;
       background: #e0f2fe;
-      padding: 1px 6px;
+      padding: 2px 7px;
       border-radius: 99px;
       margin-top: 2px;
       text-decoration: none;
+      border: 1px solid #bae6fd;
+    }
+    .so-pic-eye-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 26px;
+      border-radius: 8px;
+      border: 1px solid #bae6fd;
+      background: #e0f2fe;
+      color: #0369a1;
+      cursor: pointer;
+      margin-top: 3px;
+      padding: 0;
+    }
+    .so-pic-eye-btn:active { transform: scale(0.95); }
+    .pv-lightbox-box {
+      width: 100%;
+      max-width: 720px;
+      height: min(88dvh, 640px);
+      background: #020617;
+      border-radius: 14px;
+      border: 1px solid #334155;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+    .pv-close-float {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 15;
+      width: 34px;
+      height: 34px;
+      border-radius: 99px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(15, 23, 42, 0.85);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .pv-wrap {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background: #020617;
+    }
+    .pv-stage {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 240px;
+      width: 100%;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #020617;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: default;
+    }
+    .pv-stage.is-zoomed { cursor: grab; }
+    .pv-stage.is-dragging { cursor: grabbing; }
+    .pv-img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      transform-origin: center center;
+      transition: transform 0.12s ease-out;
+      pointer-events: none;
+      will-change: transform;
+    }
+    .pv-stage.is-dragging .pv-img { transition: none; }
+    .pv-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 8px 10px;
+      background: rgba(15, 23, 42, 0.96);
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .pv-btn-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .pv-btn {
+      height: 30px;
+      padding: 0 9px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      background: rgba(255, 255, 255, 0.12);
+      color: #f8fafc;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .pv-btn:active { transform: scale(0.96); }
+    .pv-badge {
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      color: #67e8f9;
+      min-width: 72px;
+      text-align: center;
     }
     .loading-backdrop {
       position: fixed;
@@ -679,29 +802,28 @@
               <div class="so-qty-input-row">
                 <input id="soInputQty" type="text" inputmode="decimal" autocomplete="off" placeholder="Masukkan jumlah fisik..." />
                 <button type="button" id="btnSoMatchAvail" class="btn btn-soft" onclick="fillQtyEqualAvail()" title="Samakan dengan Qty Available" aria-label="Samakan dengan Qty Available"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></button>
+                <button type="button" id="btnSoOpenCamera" class="btn btn-soft" onclick="openSoCameraCapture()" title="Buka Kamera" aria-label="Buka Kamera" style="display:none;"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></button>
               </div>
             </div>
             <div id="soInputPicWrap" class="form-field so-pic-box" style="display:none;margin-bottom:6px;">
               <label id="soInputPicLbl">Foto Barang / Part (Wajib) *</label>
               <input id="soInputCamFile" type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleSoPicFileChange(this)" />
-              <input id="soInputPicFile" type="file" accept="image/*" style="display:none;" onchange="handleSoPicFileChange(this)" />
-              <div class="so-pic-actions">
-                <button type="button" class="btn btn-soft" onclick="document.getElementById('soInputCamFile').click()">📷 Ambil Foto</button>
-                <button type="button" class="btn btn-soft" onclick="document.getElementById('soInputPicFile').click()">🖼️ Pilih Gambar</button>
-                <button type="button" id="btnSoClearPic" class="btn btn-soft" style="display:none;flex:0 0 auto;color:var(--danger);" onclick="clearSoInputPic()">🗑 Hapus</button>
-              </div>
+              <div id="soInputPicHint" style="font-size:11.5px;color:var(--muted);margin-top:2px;">Gunakan tombol ikon kamera di samping kolom QTY SO untuk mengambil foto.</div>
               <div id="soInputPicExistingWrap" style="display:none;margin-top:6px;font-size:12px;"></div>
               <div id="soInputPicPreviewWrap" class="so-pic-preview">
-                <img id="soInputPicPreviewImg" alt="Preview Foto SO" />
-                <div style="min-width:0;font-size:12px;">
-                  <div style="font-weight:700;color:#0f766e;">Foto siap diunggah ke Google Drive</div>
+                <img id="soInputPicPreviewImg" alt="Preview Foto SO" onclick="openSoPhotoLightboxFromModal(_pendingFotoBase64)" style="cursor:zoom-in;" title="Klik untuk perbesar / geser" />
+                <div style="min-width:0;flex:1 1 auto;font-size:12px;">
+                  <div style="font-weight:700;color:#0f766e;">Foto terlampir</div>
                   <div id="soInputPicFileName" style="color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
                 </div>
+                <button type="button" id="btnSoPreviewEye" class="so-pic-eye-btn" onclick="openSoPhotoLightboxFromModal(_pendingFotoBase64)" title="Lihat Foto" aria-label="Lihat Foto"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                <button type="button" id="btnSoClearPic" class="btn btn-soft" style="display:none;flex:0 0 auto;height:28px;padding:0 8px;font-size:12px;color:var(--danger);" onclick="clearSoInputPic()" title="Hapus lampiran foto">✕</button>
               </div>
             </div>
             <div id="soInputErr" class="hint-err"></div>
           </div>
           <div class="modal-foot">
+            <button type="button" id="btnSoInputDeleteSo" class="btn btn-soft" style="display:none;margin-right:auto;color:var(--danger);border-color:#fecaca;font-weight:800;" onclick="deleteSoPartEntryFromModal()" title="Hapus hasil SO &amp; foto tersimpan" aria-label="Hapus SO">HAPUS</button>
             <button type="button" class="btn btn-soft" onclick="closeModal('modalSoInput')">Batal</button>
             <button type="button" id="btnSoInputSave" class="btn btn-primary" onclick="handleSoInputSaveClick(event)">Simpan</button>
           </div>
@@ -801,6 +923,14 @@
     </div>
   </div>
 
+  <!-- MODAL: PHOTO LIGHTBOX (ZOOM / ROTATE / PAN) -->
+  <div id="modalSoPhotoLightbox" class="modal-backdrop" onclick="if(event.target===this) closeModal('modalSoPhotoLightbox')">
+    <div class="pv-lightbox-box">
+      <button type="button" class="pv-close-float" onclick="closeModal('modalSoPhotoLightbox')" aria-label="Tutup Foto">✕</button>
+      <div id="soPhotoLightboxBody" style="flex:1 1 auto;min-height:0;display:flex;flex-direction:column;"></div>
+    </div>
+  </div>
+
   <!-- LOADING POPUP OVERLAY -->
   <div id="loadingOverlay" class="loading-backdrop" role="status" aria-live="polite">
     <div class="loading-card">
@@ -816,6 +946,8 @@
     const LS_SESSION_KEY = "so_part_session_v1";
     const LS_GAS_URL_KEY = "so_part_gas_url_v1";
     const LS_SO_CONFIRM_KEY = "so_part_tsm_confirm_on_save_v1";
+    const LS_SO_PIC_RTF_KEY = "so_part_tsm_pic_rtf_v1";
+    const LS_SO_PIC_MIN_HARGA_KEY = "so_part_tsm_pic_min_harga_v1";
 
     function _parseConfirmFlag(v, fb = true) {
       if (v === undefined || v === null || v === "") return fb !== false;
@@ -825,6 +957,26 @@
       if (s === "0" || s === "false" || s === "no" || s === "off" || s === "tidak") return false;
       if (s === "1" || s === "true" || s === "yes" || s === "on" || s === "ya") return true;
       return fb !== false;
+    }
+
+    function _normRtfFlag(v) {
+      const u = String(v === undefined || v === null ? "" : v).trim().toUpperCase();
+      if (!u) return "";
+      if (["YES", "Y", "YA", "TRUE", "1"].includes(u)) return "YES";
+      if (["NO", "N", "TIDAK", "TDK", "FALSE", "0"].includes(u)) return "NO";
+      return u;
+    }
+
+    function _normRtfFilter(v) {
+      const u = String(v === undefined || v === null ? "" : v).trim().toUpperCase();
+      if (["YES", "Y", "YA", "TRUE", "1"].includes(u)) return "YES";
+      if (["NO", "N", "TIDAK", "TDK", "FALSE", "0"].includes(u)) return "NO";
+      return "ALL";
+    }
+
+    function _normMinHarga(v) {
+      const n = Number(v);
+      return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
     }
 
     function loadConfirmOnSavePref() {
@@ -842,12 +994,38 @@
       return next;
     }
 
+    function loadPicRulePrefs() {
+      let rtf = "ALL";
+      let minH = 0;
+      try {
+        const r = localStorage.getItem(LS_SO_PIC_RTF_KEY);
+        if (r) rtf = _normRtfFilter(r);
+        const m = localStorage.getItem(LS_SO_PIC_MIN_HARGA_KEY);
+        if (m) minH = _normMinHarga(m);
+      } catch (_) {}
+      return { rtf, minH };
+    }
+
+    function savePicRulePrefs(rtfVal, minHVal) {
+      if (rtfVal !== undefined) {
+        soPicRtfFilter = _normRtfFilter(rtfVal);
+        try { localStorage.setItem(LS_SO_PIC_RTF_KEY, soPicRtfFilter); } catch (_) {}
+      }
+      if (minHVal !== undefined) {
+        soPicMinTotalHarga = _normMinHarga(minHVal);
+        try { localStorage.setItem(LS_SO_PIC_MIN_HARGA_KEY, String(soPicMinTotalHarga)); } catch (_) {}
+      }
+    }
+
+    const _initPicRules = loadPicRulePrefs();
     let currentSession = null;
     let soRows = [];
     let _renderedSoRows = [];
     let activeStatusFilter = "BELUM";
     let stockUpdatedAt = "";
     let soConfirmOnSave = loadConfirmOnSavePref();
+    let soPicRtfFilter = _initPicRules.rtf;
+    let soPicMinTotalHarga = _initPicRules.minH;
     let pollTimer = null;
     let _activeSoRow = null;
     let _pendingConfirmQty = null;
@@ -855,11 +1033,32 @@
     let _pendingFotoName = "";
 
     function isSoInputPicRequired(row = _activeSoRow) {
-      if (row && row.input_pic !== undefined) return _parseConfirmFlag(row.input_pic, false);
-      return !!(currentSession && _parseConfirmFlag(currentSession.input_pic, false));
+      if (!row) return !!(currentSession && _parseConfirmFlag(currentSession.input_pic, false));
+      const hasUserField = row.user_input_pic !== undefined;
+      if (!hasUserField && soPicRtfFilter === "ALL" && !(soPicMinTotalHarga > 0)) {
+        return row.input_pic !== undefined
+          ? _parseConfirmFlag(row.input_pic, false)
+          : !!(currentSession && _parseConfirmFlag(currentSession.input_pic, false));
+      }
+      const userOn = hasUserField
+        ? _parseConfirmFlag(row.user_input_pic, false)
+        : (row.input_pic !== undefined
+            ? _parseConfirmFlag(row.input_pic, false)
+            : !!(currentSession && _parseConfirmFlag(currentSession.input_pic, false)));
+      if (!userOn) return false;
+      const rtfRule = _normRtfFilter(soPicRtfFilter);
+      if (rtfRule === "YES" || rtfRule === "NO") {
+        if (_normRtfFlag(row.return_to_factory) !== rtfRule) return false;
+      }
+      const minH = _normMinHarga(soPicMinTotalHarga);
+      if (minH > 0) {
+        const rowH = Number(row.total_harga || 0);
+        if (!Number.isFinite(rowH) || rowH < minH) return false;
+      }
+      return true;
     }
 
-    const SO_MODAL_IDS = ["modalSoInput", "modalChangePsw", "modalRegisterUser"];
+    const SO_MODAL_IDS = ["modalSoInput", "modalChangePsw", "modalRegisterUser", "modalSoPhotoLightbox"];
     let _lockedScrollY = 0;
     let _modalStack = [];
     let _skipNextPop = 0;
@@ -1265,6 +1464,9 @@
         if (res.confirm_on_save !== undefined) {
           saveConfirmOnSavePref(res.confirm_on_save);
         }
+        if (res.pic_rtf_filter !== undefined || res.pic_min_total_harga !== undefined) {
+          savePicRulePrefs(res.pic_rtf_filter, res.pic_min_total_harga);
+        }
         if (res.input_pic !== undefined && currentSession) {
           const nextPic = _parseConfirmFlag(res.input_pic, false);
           if (!!currentSession.input_pic !== nextPic) {
@@ -1272,7 +1474,7 @@
             saveSession(currentSession);
           }
         }
-        if (res.confirm_on_save === undefined) {
+        if (res.confirm_on_save === undefined || res.pic_rtf_filter === undefined) {
           try {
             const waCfg = await gasRpc("get_wa_config", { sheet: "WA_CONFIG" }, true).catch(() => null);
             const waRows = Array.isArray(waCfg?.rows) ? waCfg.rows : (Array.isArray(waCfg?.wa_config) ? waCfg.wa_config : []);
@@ -1293,6 +1495,9 @@
                   const parsed = JSON.parse(rj);
                   if (parsed && parsed.confirm_on_save !== undefined) {
                     saveConfirmOnSavePref(parsed.confirm_on_save);
+                  }
+                  if (parsed && (parsed.pic_rtf_filter !== undefined || parsed.pic_min_total_harga !== undefined)) {
+                    savePicRulePrefs(parsed.pic_rtf_filter, parsed.pic_min_total_harga);
                   }
                 } catch (_) {}
                 break;
@@ -1371,8 +1576,8 @@
         const subSo = r.has_so ? `<div class="so-item-so-sub">SO: ${esc(fmtNum(r.qty_so))}</div>` : "";
         const fotoUrl = String(r.link_foto || "").trim();
         const fotoBadge = fotoUrl
-          ? `<a class="so-pic-badge" href="${esc(fotoUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">📷 Foto</a>`
-          : (r.__uploadingPic ? `<span class="so-pic-badge">⏳ Upload Foto...</span>` : "");
+          ? `<button type="button" class="so-pic-eye-btn" onclick="event.stopPropagation(); openSoPhotoLightbox(${idx})" title="Lihat Foto" aria-label="Lihat Foto"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>`
+          : (r.__uploadingPic ? `<span class="so-pic-badge">⏳</span>` : "");
         return `<div class="so-item-row ${rowCls}" role="button" tabindex="0" onclick="handleSoRowClick(${idx}, this)">
           <div class="so-item-left">
             <div class="so-item-part">${esc(r.part || "-")}</div>
@@ -1443,22 +1648,203 @@
       });
     }
 
+    function _resolveSoThumbUrl(rawUrl, size = "w1200") {
+      const u = String(rawUrl || "").trim();
+      if (!u) return "";
+      if (u.startsWith("data:image/")) return u;
+      const m = u.match(/\/d\/([a-zA-Z0-9_-]+)/) || u.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (m && m[1]) return `https://drive.google.com/thumbnail?id=${encodeURIComponent(m[1])}&sz=${size}`;
+      return u;
+    }
+
+    function openSoCameraCapture() {
+      const camEl = document.getElementById("soInputCamFile");
+      if (camEl) camEl.click();
+    }
+
+    function buildSoPhotoViewerHtml(src, alt = "Foto SO") {
+      if (!src) return "";
+      return `
+        <div class="pv-wrap" data-pv-root="1">
+          <div class="pv-stage">
+            <img class="pv-img" src="${esc(src)}" alt="${esc(alt)}" draggable="false" />
+          </div>
+          <div class="pv-toolbar">
+            <div class="pv-btn-group">
+              <button type="button" class="pv-btn" data-pv-act="zoom_out" title="Perkecil">➖</button>
+              <span class="pv-badge" data-pv-status>100% • 0°</span>
+              <button type="button" class="pv-btn" data-pv-act="zoom_in" title="Perbesar">➕</button>
+            </div>
+            <div class="pv-btn-group">
+              <button type="button" class="pv-btn" data-pv-act="rot_left" title="Putar Kiri">⟲ 90°</button>
+              <button type="button" class="pv-btn" data-pv-act="rot_right" title="Putar Kanan">⟳ 90°</button>
+              <button type="button" class="pv-btn" data-pv-act="reset" title="Reset">↺ Reset</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function initSoPhotoViewers(rootEl) {
+      if (!rootEl) return;
+      rootEl.querySelectorAll("[data-pv-root]").forEach((wrap) => {
+        const stage = wrap.querySelector(".pv-stage");
+        const img = wrap.querySelector(".pv-img");
+        const statusEl = wrap.querySelector("[data-pv-status]");
+        if (!stage || !img) return;
+        const st = { scale: 1, rot: 0, tx: 0, ty: 0 };
+        const ptrs = new Map();
+        let dragging = false;
+        let lastX = 0;
+        let lastY = 0;
+        let pinchStartDist = 0;
+        let pinchStartScale = 1;
+
+        const clampPan = () => {
+          if (st.scale <= 1.01) { st.scale = 1; st.tx = 0; st.ty = 0; return; }
+          const maxX = Math.max(80, (stage.clientWidth || 300) * (st.scale - 0.6) * 0.6);
+          const maxY = Math.max(80, (stage.clientHeight || 300) * (st.scale - 0.6) * 0.6);
+          st.tx = Math.max(-maxX, Math.min(maxX, st.tx));
+          st.ty = Math.max(-maxY, Math.min(maxY, st.ty));
+        };
+
+        const render = () => {
+          clampPan();
+          img.style.transform = `translate3d(${st.tx.toFixed(1)}px, ${st.ty.toFixed(1)}px, 0) scale(${st.scale.toFixed(3)}) rotate(${st.rot}deg)`;
+          stage.classList.toggle("is-zoomed", st.scale > 1.01);
+          if (statusEl) {
+            const deg = ((st.rot % 360) + 360) % 360;
+            statusEl.textContent = `${Math.round(st.scale * 100)}% • ${deg}°`;
+          }
+        };
+
+        wrap.querySelectorAll("[data-pv-act]").forEach((btn) => {
+          btn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            const act = btn.getAttribute("data-pv-act");
+            if (act === "zoom_in") st.scale = Math.min(5, +(st.scale + 0.45).toFixed(2));
+            else if (act === "zoom_out") st.scale = Math.max(1, +(st.scale - 0.45).toFixed(2));
+            else if (act === "rot_left") st.rot -= 90;
+            else if (act === "rot_right") st.rot += 90;
+            else if (act === "reset") { st.scale = 1; st.rot = 0; st.tx = 0; st.ty = 0; }
+            render();
+          });
+        });
+
+        stage.addEventListener("wheel", (ev) => {
+          ev.preventDefault();
+          st.scale = Math.max(1, Math.min(5, +(st.scale + (ev.deltaY < 0 ? 0.25 : -0.25)).toFixed(2)));
+          render();
+        }, { passive: false });
+
+        stage.addEventListener("dblclick", (ev) => {
+          ev.preventDefault();
+          if (st.scale > 1.05) { st.scale = 1; st.tx = 0; st.ty = 0; }
+          else { st.scale = 2.2; }
+          render();
+        });
+
+        const getPinchDist = () => {
+          const vals = Array.from(ptrs.values());
+          return vals.length < 2 ? 0 : Math.hypot(vals[0].x - vals[1].x, vals[0].y - vals[1].y);
+        };
+
+        stage.addEventListener("pointerdown", (ev) => {
+          try { stage.setPointerCapture(ev.pointerId); } catch {}
+          ptrs.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+          if (ptrs.size === 2) {
+            dragging = false;
+            pinchStartDist = getPinchDist();
+            pinchStartScale = st.scale;
+            stage.classList.add("is-dragging");
+          } else if (ptrs.size === 1 && st.scale > 1.01) {
+            dragging = true;
+            lastX = ev.clientX;
+            lastY = ev.clientY;
+            stage.classList.add("is-dragging");
+          }
+        });
+
+        stage.addEventListener("pointermove", (ev) => {
+          if (!ptrs.has(ev.pointerId)) return;
+          ptrs.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+          if (ptrs.size === 2 && pinchStartDist > 0) {
+            const d = getPinchDist();
+            if (d > 0) {
+              st.scale = Math.max(1, Math.min(5, +(pinchStartScale * (d / pinchStartDist)).toFixed(3)));
+              render();
+            }
+          } else if (ptrs.size === 1 && dragging && st.scale > 1.01) {
+            st.tx += ev.clientX - lastX;
+            st.ty += ev.clientY - lastY;
+            lastX = ev.clientX;
+            lastY = ev.clientY;
+            render();
+          }
+        });
+
+        const endPtr = (ev) => {
+          ptrs.delete(ev.pointerId);
+          if (ptrs.size < 2) pinchStartDist = 0;
+          if (ptrs.size === 0) {
+            dragging = false;
+            stage.classList.remove("is-dragging");
+          } else if (ptrs.size === 1 && st.scale > 1.01) {
+            const rem = Array.from(ptrs.values())[0];
+            dragging = true;
+            lastX = rem.x;
+            lastY = rem.y;
+          }
+        };
+        stage.addEventListener("pointerup", endPtr);
+        stage.addEventListener("pointercancel", endPtr);
+        render();
+      });
+    }
+
+    function openSoPhotoLightboxFromModal(rawSrc) {
+      const src = _resolveSoThumbUrl(rawSrc, "w1200");
+      if (!src) return;
+      const bodyEl = document.getElementById("soPhotoLightboxBody");
+      if (!bodyEl) return;
+      bodyEl.innerHTML = buildSoPhotoViewerHtml(src, "Foto SO");
+      initSoPhotoViewers(bodyEl);
+      openModal("modalSoPhotoLightbox");
+    }
+
+    function openSoPhotoLightbox(idx) {
+      const row = _renderedSoRows[idx];
+      if (!row || !row.link_foto) return;
+      openSoPhotoLightboxFromModal(row.link_foto);
+    }
+
     function _renderSoPicStateUi() {
       const needPic = isSoInputPicRequired(_activeSoRow);
       const existingUrl = String((_activeSoRow && _activeSoRow.link_foto) || "").trim();
+      const camBtn = document.getElementById("btnSoOpenCamera");
       const wrap = document.getElementById("soInputPicWrap");
       const lbl = document.getElementById("soInputPicLbl");
+      const hintEl = document.getElementById("soInputPicHint");
       const exWrap = document.getElementById("soInputPicExistingWrap");
       const prevWrap = document.getElementById("soInputPicPreviewWrap");
       const prevImg = document.getElementById("soInputPicPreviewImg");
       const nameEl = document.getElementById("soInputPicFileName");
       const clearBtn = document.getElementById("btnSoClearPic");
-      if (wrap) wrap.style.display = (needPic || existingUrl) ? "block" : "none";
+      const delSoBtn = document.getElementById("btnSoInputDeleteSo");
+      const showPicUi = !!(needPic || existingUrl || _pendingFotoBase64);
+      if (camBtn) {
+        camBtn.style.display = needPic || existingUrl ? "inline-flex" : "none";
+        camBtn.classList.toggle("has-pic", !!(_pendingFotoBase64 || existingUrl));
+      }
+      if (wrap) wrap.style.display = showPicUi ? "block" : "none";
       if (lbl) lbl.textContent = needPic ? "Foto Barang / Part (Wajib) *" : "Foto Barang / Part";
+      if (hintEl) hintEl.style.display = (_pendingFotoBase64 || existingUrl) ? "none" : "block";
       if (exWrap) {
         if (existingUrl) {
-          exWrap.style.display = "block";
-          exWrap.innerHTML = `<a href="${esc(existingUrl)}" target="_blank" rel="noopener noreferrer" style="color:#0369a1;font-weight:700;">📷 Lihat foto tersimpan di Google Drive</a>`;
+          exWrap.style.display = "flex";
+          exWrap.style.alignItems = "center";
+          exWrap.style.justifyContent = "space-between";
+          exWrap.innerHTML = `<span style="color:#0369a1;font-weight:700;">Foto tersimpan</span><button type="button" class="so-pic-eye-btn" onclick="openSoPhotoLightboxFromModal('${esc(existingUrl).replace(/'/g, "")}')" title="Lihat Foto" aria-label="Lihat Foto"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>`;
         } else {
           exWrap.style.display = "none";
           exWrap.innerHTML = "";
@@ -1475,15 +1861,16 @@
         if (prevWrap) prevWrap.classList.remove("open");
         if (clearBtn) clearBtn.style.display = "none";
       }
+      if (delSoBtn) {
+        delSoBtn.style.display = (_activeSoRow && (_activeSoRow.has_so || existingUrl)) ? "inline-flex" : "none";
+      }
     }
 
     function clearSoInputPic() {
       _pendingFotoBase64 = "";
       _pendingFotoName = "";
       const c1 = document.getElementById("soInputCamFile");
-      const c2 = document.getElementById("soInputPicFile");
       if (c1) c1.value = "";
-      if (c2) c2.value = "";
       _renderSoPicStateUi();
     }
 
@@ -1512,16 +1899,20 @@
       _pendingFotoBase64 = "";
       _pendingFotoName = "";
       const c1 = document.getElementById("soInputCamFile");
-      const c2 = document.getElementById("soInputPicFile");
       if (c1) c1.value = "";
-      if (c2) c2.value = "";
       _setSoModalStep("input");
       document.getElementById("soInputErr").textContent = "";
+      const fmtRp = (v) => {
+        const n = Number(v || 0);
+        return (Number.isFinite(n) && n > 0) ? `Rp ${Math.round(n).toLocaleString("id-ID")}` : "-";
+      };
       document.getElementById("soInputDetailGrid").innerHTML = `
         <div class="detail-lbl">Lokasi</div><div class="detail-val">${esc(row.deskripsi_lokasi || "-")}</div>
         <div class="detail-lbl">Teknisi</div><div class="detail-val">${esc(row.nama_teknisi || "-")}</div>
         <div class="detail-lbl">Kode Part</div><div class="detail-val" style="color:var(--primary);">${esc(row.part || "-")}</div>
         <div class="detail-lbl">Deskripsi Part</div><div class="detail-val">${esc(row.deskripsi_part || "-")}</div>
+        <div class="detail-lbl">Return Factory</div><div class="detail-val">${esc(_normRtfFlag(row.return_to_factory) || "-")}</div>
+        <div class="detail-lbl">Total Harga</div><div class="detail-val">${esc(fmtRp(row.total_harga))}</div>
         <div class="detail-lbl">Qty Available</div><div class="detail-val">${esc(fmtNum(row.qty_available))} ${esc(row.uom || "EA")}</div>
       `;
       const inp = document.getElementById("soInputQty");
@@ -1625,7 +2016,7 @@
       _setSoModalStep("input");
       closeModal("modalSoInput", false);
       renderSoTable();
-      showToast(fotoB64 ? "Menyimpan & upload foto ke Drive..." : "Data berhasil disimpan", fotoB64 ? 2200 : 1200);
+      showToast(fotoB64 ? "Menyimpan data & foto..." : "Data berhasil disimpan", fotoB64 ? 2200 : 1200);
 
       (async () => {
         try {
@@ -1666,7 +2057,7 @@
             delete soRows[curIdx].__uploadingPic;
             renderSoTable();
             if (fotoB64 && soRows[curIdx].link_foto) {
-              showToast(`✅ Foto ${row.part} tersimpan di Google Drive`, 1800);
+              showToast(`✅ Foto ${row.part} tersimpan`, 1800);
             }
           }
         } catch (e) {
@@ -1678,6 +2069,49 @@
           showToast(`❌ Gagal menyimpan (${row.part || "-"}): ${String(e?.message || e || "Koneksi gagal")}`, 4200);
         }
       })();
+    }
+
+    async function deleteSoPartEntryFromModal() {
+      if (!_activeSoRow) return;
+      const row = _activeSoRow;
+      if (!window.confirm(`Hapus hasil SO part ${row.part} beserta foto yang tersimpan?`)) return;
+      showLoading("Menghapus hasil SO & foto...");
+      try {
+        const res = await gasRpc("so_part_delete_so", {
+          key_so: row.key_so,
+          site: row.site || "TSM",
+          deskripsi_lokasi: row.deskripsi_lokasi || "",
+          part: row.part || "",
+          nik: row.nik || "",
+        }, false);
+        if (!res || !res.ok) {
+          showToast(`❌ Gagal menghapus SO: ${(res && res.error) || "Server tidak merespons"}`, 4000);
+          return;
+        }
+        const idx = soRows.findIndex((x) => x.key_so === row.key_so);
+        if (idx >= 0) {
+          soRows[idx] = {
+            ...soRows[idx],
+            qty_so: null,
+            selisih: null,
+            has_so: false,
+            so_by: "",
+            so_at: "",
+            link_foto: "",
+          };
+        }
+        _pendingConfirmQty = null;
+        _pendingFotoBase64 = "";
+        _pendingFotoName = "";
+        _activeSoRow = null;
+        closeModal("modalSoInput", false);
+        renderSoTable();
+        showToast(`🗑 Hasil SO ${row.part} & foto dihapus`, 2600);
+      } catch (e) {
+        showToast(`❌ Gagal menghapus SO: ${String(e?.message || e || "Koneksi gagal")}`, 4000);
+      } finally {
+        hideLoading();
+      }
     }
 
     function openChangePasswordModal() {
