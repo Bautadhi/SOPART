@@ -455,6 +455,55 @@
     }
     .detail-lbl { color: var(--muted); font-weight: 700; }
     .detail-val { color: var(--text); font-weight: 700; word-break: break-word; }
+    .so-pic-box {
+      background: #f8fafc;
+      border: 1.5px dashed #93c5fd;
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .so-pic-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
+    .so-pic-actions .btn {
+      flex: 1 1 110px;
+      height: 36px;
+      font-size: 12px;
+    }
+    .so-pic-preview {
+      margin-top: 8px;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px;
+    }
+    .so-pic-preview.open { display: flex; }
+    .so-pic-preview img {
+      width: 64px;
+      height: 64px;
+      object-fit: cover;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .so-pic-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #0369a1;
+      background: #e0f2fe;
+      padding: 1px 6px;
+      border-radius: 99px;
+      margin-top: 2px;
+      text-decoration: none;
+    }
     .loading-backdrop {
       position: fixed;
       inset: 0;
@@ -632,6 +681,24 @@
                 <button type="button" id="btnSoMatchAvail" class="btn btn-soft" onclick="fillQtyEqualAvail()" title="Samakan dengan Qty Available" aria-label="Samakan dengan Qty Available"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></button>
               </div>
             </div>
+            <div id="soInputPicWrap" class="form-field so-pic-box" style="display:none;margin-bottom:6px;">
+              <label id="soInputPicLbl">Foto Barang / Part (Wajib) *</label>
+              <input id="soInputCamFile" type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleSoPicFileChange(this)" />
+              <input id="soInputPicFile" type="file" accept="image/*" style="display:none;" onchange="handleSoPicFileChange(this)" />
+              <div class="so-pic-actions">
+                <button type="button" class="btn btn-soft" onclick="document.getElementById('soInputCamFile').click()">📷 Ambil Foto</button>
+                <button type="button" class="btn btn-soft" onclick="document.getElementById('soInputPicFile').click()">🖼️ Pilih Gambar</button>
+                <button type="button" id="btnSoClearPic" class="btn btn-soft" style="display:none;flex:0 0 auto;color:var(--danger);" onclick="clearSoInputPic()">🗑 Hapus</button>
+              </div>
+              <div id="soInputPicExistingWrap" style="display:none;margin-top:6px;font-size:12px;"></div>
+              <div id="soInputPicPreviewWrap" class="so-pic-preview">
+                <img id="soInputPicPreviewImg" alt="Preview Foto SO" />
+                <div style="min-width:0;font-size:12px;">
+                  <div style="font-weight:700;color:#0f766e;">Foto siap diunggah ke Google Drive</div>
+                  <div id="soInputPicFileName" style="color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+                </div>
+              </div>
+            </div>
             <div id="soInputErr" class="hint-err"></div>
           </div>
           <div class="modal-foot">
@@ -784,6 +851,13 @@
     let pollTimer = null;
     let _activeSoRow = null;
     let _pendingConfirmQty = null;
+    let _pendingFotoBase64 = "";
+    let _pendingFotoName = "";
+
+    function isSoInputPicRequired(row = _activeSoRow) {
+      if (row && row.input_pic !== undefined) return _parseConfirmFlag(row.input_pic, false);
+      return !!(currentSession && _parseConfirmFlag(currentSession.input_pic, false));
+    }
 
     const SO_MODAL_IDS = ["modalSoInput", "modalChangePsw", "modalRegisterUser"];
     let _lockedScrollY = 0;
@@ -996,6 +1070,7 @@
         } catch (_) {}
         return await jsonpCall(url, { action, ...payload });
       }
+      const hasPhotoPayload = !!(payload && payload.foto_base64);
       try {
         const resp = await fetch(url, {
           method: "POST",
@@ -1006,7 +1081,12 @@
         });
         const txt = (await resp.text()).replace(/^\ufeff/, "").trim();
         if (txt.startsWith("{")) return JSON.parse(txt);
-      } catch (_) {}
+        if (hasPhotoPayload) {
+          throw new Error("Server tidak mengembalikan respons JSON saat upload foto");
+        }
+      } catch (err) {
+        if (hasPhotoPayload) throw err;
+      }
       return await jsonpCall(url, { action, ...payload });
     }
 
@@ -1184,7 +1264,15 @@
         }
         if (res.confirm_on_save !== undefined) {
           saveConfirmOnSavePref(res.confirm_on_save);
-        } else {
+        }
+        if (res.input_pic !== undefined && currentSession) {
+          const nextPic = _parseConfirmFlag(res.input_pic, false);
+          if (!!currentSession.input_pic !== nextPic) {
+            currentSession.input_pic = nextPic;
+            saveSession(currentSession);
+          }
+        }
+        if (res.confirm_on_save === undefined) {
           try {
             const waCfg = await gasRpc("get_wa_config", { sheet: "WA_CONFIG" }, true).catch(() => null);
             const waRows = Array.isArray(waCfg?.rows) ? waCfg.rows : (Array.isArray(waCfg?.wa_config) ? waCfg.wa_config : []);
@@ -1281,6 +1369,10 @@
         const hasDiff = r.has_so && Math.abs(Number(r.selisih) || 0) > 0.0001;
         const rowCls = hasDiff ? "row-selisih" : (r.has_so ? "row-done" : "");
         const subSo = r.has_so ? `<div class="so-item-so-sub">SO: ${esc(fmtNum(r.qty_so))}</div>` : "";
+        const fotoUrl = String(r.link_foto || "").trim();
+        const fotoBadge = fotoUrl
+          ? `<a class="so-pic-badge" href="${esc(fotoUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">📷 Foto</a>`
+          : (r.__uploadingPic ? `<span class="so-pic-badge">⏳ Upload Foto...</span>` : "");
         return `<div class="so-item-row ${rowCls}" role="button" tabindex="0" onclick="handleSoRowClick(${idx}, this)">
           <div class="so-item-left">
             <div class="so-item-part">${esc(r.part || "-")}</div>
@@ -1289,6 +1381,7 @@
           <div class="so-item-right">
             <div class="so-item-qty">${esc(fmtNum(r.qty_available))}</div>
             ${subSo}
+            ${fotoBadge}
           </div>
         </div>`;
       }).join("");
@@ -1322,11 +1415,106 @@
       setTimeout(() => _focusStationary(inp), 50);
     }
 
+    function _compressSoImageToBase64(file, maxDim = 960, quality = 0.72) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Gagal membaca file foto"));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("Format gambar tidak valid"));
+          img.onload = () => {
+            let w = img.naturalWidth || img.width || 0;
+            let h = img.naturalHeight || img.height || 0;
+            if (!w || !h) { reject(new Error("Dimensi foto tidak valid")); return; }
+            if (w > maxDim || h > maxDim) {
+              const sc = Math.min(maxDim / w, maxDim / h);
+              w = Math.max(1, Math.round(w * sc));
+              h = Math.max(1, Math.round(h * sc));
+            }
+            const cv = document.createElement("canvas");
+            cv.width = w;
+            cv.height = h;
+            cv.getContext("2d").drawImage(img, 0, 0, w, h);
+            resolve(cv.toDataURL("image/jpeg", quality));
+          };
+          img.src = String(reader.result || "");
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function _renderSoPicStateUi() {
+      const needPic = isSoInputPicRequired(_activeSoRow);
+      const existingUrl = String((_activeSoRow && _activeSoRow.link_foto) || "").trim();
+      const wrap = document.getElementById("soInputPicWrap");
+      const lbl = document.getElementById("soInputPicLbl");
+      const exWrap = document.getElementById("soInputPicExistingWrap");
+      const prevWrap = document.getElementById("soInputPicPreviewWrap");
+      const prevImg = document.getElementById("soInputPicPreviewImg");
+      const nameEl = document.getElementById("soInputPicFileName");
+      const clearBtn = document.getElementById("btnSoClearPic");
+      if (wrap) wrap.style.display = (needPic || existingUrl) ? "block" : "none";
+      if (lbl) lbl.textContent = needPic ? "Foto Barang / Part (Wajib) *" : "Foto Barang / Part";
+      if (exWrap) {
+        if (existingUrl) {
+          exWrap.style.display = "block";
+          exWrap.innerHTML = `<a href="${esc(existingUrl)}" target="_blank" rel="noopener noreferrer" style="color:#0369a1;font-weight:700;">📷 Lihat foto tersimpan di Google Drive</a>`;
+        } else {
+          exWrap.style.display = "none";
+          exWrap.innerHTML = "";
+        }
+      }
+      if (_pendingFotoBase64) {
+        if (prevImg) prevImg.src = _pendingFotoBase64;
+        if (nameEl) nameEl.textContent = _pendingFotoName || "foto_so.jpg";
+        if (prevWrap) prevWrap.classList.add("open");
+        if (clearBtn) clearBtn.style.display = "inline-flex";
+      } else {
+        if (prevImg) prevImg.removeAttribute("src");
+        if (nameEl) nameEl.textContent = "";
+        if (prevWrap) prevWrap.classList.remove("open");
+        if (clearBtn) clearBtn.style.display = "none";
+      }
+    }
+
+    function clearSoInputPic() {
+      _pendingFotoBase64 = "";
+      _pendingFotoName = "";
+      const c1 = document.getElementById("soInputCamFile");
+      const c2 = document.getElementById("soInputPicFile");
+      if (c1) c1.value = "";
+      if (c2) c2.value = "";
+      _renderSoPicStateUi();
+    }
+
+    async function handleSoPicFileChange(inputEl) {
+      const f = inputEl && inputEl.files && inputEl.files[0];
+      if (!f) return;
+      const errEl = document.getElementById("soInputErr");
+      if (errEl) errEl.textContent = "";
+      try {
+        _pendingFotoBase64 = await _compressSoImageToBase64(f);
+        _pendingFotoName = String(f.name || "foto_so.jpg");
+        _renderSoPicStateUi();
+      } catch (e) {
+        _pendingFotoBase64 = "";
+        _pendingFotoName = "";
+        _renderSoPicStateUi();
+        showToast(String(e?.message || e || "Gagal memproses foto"));
+      }
+    }
+
     function openSoInputModal(keySo) {
       const row = soRows.find((r) => r.key_so === keySo);
       if (!row) return;
       _activeSoRow = row;
       _pendingConfirmQty = null;
+      _pendingFotoBase64 = "";
+      _pendingFotoName = "";
+      const c1 = document.getElementById("soInputCamFile");
+      const c2 = document.getElementById("soInputPicFile");
+      if (c1) c1.value = "";
+      if (c2) c2.value = "";
       _setSoModalStep("input");
       document.getElementById("soInputErr").textContent = "";
       document.getElementById("soInputDetailGrid").innerHTML = `
@@ -1338,6 +1526,7 @@
       `;
       const inp = document.getElementById("soInputQty");
       inp.value = row.has_so ? String(row.qty_so) : "";
+      _renderSoPicStateUi();
       openModal("modalSoInput");
       setTimeout(() => _focusStationary(inp, true), 80);
     }
@@ -1371,6 +1560,14 @@
         errEl.scrollIntoView({ block: "nearest" });
         return;
       }
+      const needPic = isSoInputPicRequired(_activeSoRow);
+      const existingUrl = String(_activeSoRow.link_foto || "").trim();
+      if (needPic && !_pendingFotoBase64 && !existingUrl) {
+        errEl.textContent = "Foto wajib diambil / diupload sebelum menyimpan!";
+        showToast("Foto wajib diambil / diupload");
+        document.getElementById("soInputPicWrap")?.scrollIntoView({ block: "nearest" });
+        return;
+      }
       if (inp && typeof inp.blur === "function") inp.blur();
       _pendingConfirmQty = num;
       const avail = Number(_activeSoRow.qty_available) || 0;
@@ -1381,12 +1578,16 @@
         return;
       }
       const selStr = (sel > 0 ? "+" : "") + fmtNum(sel);
+      const picSummaryVal = _pendingFotoBase64
+        ? `<img src="${_pendingFotoBase64}" alt="Foto" style="width:54px;height:54px;object-fit:cover;border-radius:6px;border:1px solid var(--border);" />`
+        : (existingUrl ? `<span style="color:#0369a1;">Foto tersimpan</span>` : `-`);
       document.getElementById("soConfirmSummary").innerHTML = `
         <div class="detail-lbl">Kode Part</div><div class="detail-val">${esc(_activeSoRow.part)}</div>
         <div class="detail-lbl">Lokasi</div><div class="detail-val">${esc(_activeSoRow.deskripsi_lokasi || "-")}</div>
         <div class="detail-lbl">Qty Available</div><div class="detail-val">${esc(fmtNum(avail))}</div>
         <div class="detail-lbl">Qty SO</div><div class="detail-val" style="color:var(--primary);font-size:14px;">${esc(fmtNum(num))}</div>
         <div class="detail-lbl">Selisih</div><div class="detail-val" style="color:${Math.abs(sel) > 0.0001 ? '#dc2626' : '#15803d'};">${esc(selStr)}</div>
+        ${(needPic || _pendingFotoBase64 || existingUrl) ? `<div class="detail-lbl">Foto</div><div class="detail-val">${picSummaryVal}</div>` : ""}
       `;
       _setSoModalStep("confirm");
     }
@@ -1395,6 +1596,9 @@
       if (!_activeSoRow || _pendingConfirmQty === null) return;
       const row = _activeSoRow;
       const qtyVal = _pendingConfirmQty;
+      const fotoB64 = _pendingFotoBase64 || "";
+      const fotoName = _pendingFotoName || "";
+      const needPic = isSoInputPicRequired(row);
       const soBy = String(currentSession?.nik || currentSession?.nama || "TEKNISI").trim();
       const idx = soRows.findIndex((x) => x.key_so === row.key_so);
       const prevRowSnapshot = idx >= 0 ? { ...soRows[idx] } : null;
@@ -1410,15 +1614,18 @@
           so_by: soBy,
           so_at: "",
           __pendingSaveSeq: saveSeq,
+          __uploadingPic: !!fotoB64,
         };
       }
 
       _pendingConfirmQty = null;
+      _pendingFotoBase64 = "";
+      _pendingFotoName = "";
       _activeSoRow = null;
       _setSoModalStep("input");
       closeModal("modalSoInput", false);
       renderSoTable();
-      showToast("Data berhasil disimpan", 1200);
+      showToast(fotoB64 ? "Menyimpan & upload foto ke Drive..." : "Data berhasil disimpan", fotoB64 ? 2200 : 1200);
 
       (async () => {
         try {
@@ -1430,6 +1637,10 @@
             nik: row.nik || "",
             qty_so: qtyVal,
             so_by: soBy,
+            foto_base64: fotoB64,
+            foto_name: fotoName,
+            link_foto: row.link_foto || "",
+            enforced_pic: needPic ? "1" : "0",
           }, false);
           const curIdx = soRows.findIndex((x) => x.key_so === row.key_so);
           if (!res || !res.ok) {
@@ -1437,7 +1648,7 @@
               soRows[curIdx] = prevRowSnapshot;
               renderSoTable();
             }
-            showToast(`❌ Gagal menyimpan (${row.part || "-"}): ${(res && res.error) || "Server tidak merespons"}`, 4000);
+            showToast(`❌ Gagal menyimpan (${row.part || "-"}): ${(res && res.error) || "Server tidak merespons"}`, 4200);
             return;
           }
           if (curIdx >= 0 && soRows[curIdx].__pendingSaveSeq === saveSeq) {
@@ -1449,9 +1660,14 @@
               selisih: qtyVal - avail,
               so_by: res.so_by || soBy,
               so_at: res.so_at || "",
+              link_foto: String(res.link_foto || row.link_foto || "").trim(),
             };
             delete soRows[curIdx].__pendingSaveSeq;
+            delete soRows[curIdx].__uploadingPic;
             renderSoTable();
+            if (fotoB64 && soRows[curIdx].link_foto) {
+              showToast(`✅ Foto ${row.part} tersimpan di Google Drive`, 1800);
+            }
           }
         } catch (e) {
           const curIdx = soRows.findIndex((x) => x.key_so === row.key_so);
@@ -1459,7 +1675,7 @@
             soRows[curIdx] = prevRowSnapshot;
             renderSoTable();
           }
-          showToast(`❌ Gagal menyimpan (${row.part || "-"}): ${String(e?.message || e || "Koneksi gagal")}`, 4000);
+          showToast(`❌ Gagal menyimpan (${row.part || "-"}): ${String(e?.message || e || "Koneksi gagal")}`, 4200);
         }
       })();
     }
