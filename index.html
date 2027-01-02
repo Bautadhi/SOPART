@@ -1263,9 +1263,15 @@
             if (v !== undefined && v !== null) u.searchParams.set(k, String(v));
           });
           u.searchParams.set("_ts", String(Date.now()));
-          const r = await fetch(u.toString(), { cache: "no-store", credentials: "omit", redirect: "follow" });
-          const txt = await r.text();
-          if (txt.trim().startsWith("{")) return JSON.parse(txt);
+          const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+          const tId = setTimeout(() => { try { if (ctrl) ctrl.abort(); } catch (_) {} }, 9000);
+          try {
+            const r = await fetch(u.toString(), { cache: "no-store", credentials: "omit", redirect: "follow", signal: ctrl ? ctrl.signal : undefined });
+            const txt = await r.text();
+            if (txt.trim().startsWith("{")) return JSON.parse(txt);
+          } finally {
+            clearTimeout(tId);
+          }
         } catch (_) {}
         return await jsonpCall(url, { action, ...payload });
       }
@@ -1443,11 +1449,50 @@
       }, 30000);
     }
 
+    const LS_SO_CACHE_KEY_PREFIX = "so_part_rows_cache_v1_";
+
+    function _getSoCacheKey(nik) {
+      return `${LS_SO_CACHE_KEY_PREFIX}${String(nik || "ANON").trim().toUpperCase()}`;
+    }
+
+    function _saveSoCacheLocal(nik, rows, stockUpd = "") {
+      if (!nik) return;
+      try {
+        const cleanRows = (Array.isArray(rows) ? rows : []).map((r) => {
+          const copy = { ...r };
+          if (typeof copy.link_foto === "string" && copy.link_foto.startsWith("data:image/")) {
+            copy.link_foto = "";
+          }
+          delete copy.__pendingSaveSeq;
+          delete copy.__uploadingPic;
+          return copy;
+        });
+        localStorage.setItem(_getSoCacheKey(nik), JSON.stringify({
+          stock_updated_at: String(stockUpd || ""),
+          rows: cleanRows,
+          saved_at: Date.now(),
+        }));
+      } catch (_) {}
+    }
+
+    function _loadSoCacheLocal(nik) {
+      if (!nik) return null;
+      try {
+        const raw = localStorage.getItem(_getSoCacheKey(nik));
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.rows)) return parsed;
+      } catch (_) {}
+      return null;
+    }
+
     async function refreshSoList(showLoaderToast = false, silent = false, withPopupLoader = showLoaderToast) {
       if (!currentSession || !currentSession.nik) return;
       const btn = document.getElementById("btnRefreshData");
       if (btn && showLoaderToast) btn.disabled = true;
-      if (withPopupLoader) showLoading("Memuat daftar SO PART...");
+      const hasRenderedCache = Array.isArray(soRows) && soRows.length > 0;
+      const showBlockingLoader = !!withPopupLoader && !hasRenderedCache;
+      if (showBlockingLoader) showLoading("Memuat daftar SO PART...");
       try {
         const res = await gasRpc("so_part_list", {
           site: currentSession.site || "TSM",
@@ -1474,9 +1519,12 @@
             saveSession(currentSession);
           }
         }
+        const serverRows = Array.isArray(res.rows) ? res.rows : [];
+        _saveSoCacheLocal(currentSession.nik, serverRows, stockUpdatedAt);
+        soRows = _mergePendingSoQueueIntoRows(serverRows);
+        renderSoTable();
         if (res.confirm_on_save === undefined || res.pic_rtf_filter === undefined) {
-          try {
-            const waCfg = await gasRpc("get_wa_config", { sheet: "WA_CONFIG" }, true).catch(() => null);
+          gasRpc("get_wa_config", { sheet: "WA_CONFIG" }, true).then((waCfg) => {
             const waRows = Array.isArray(waCfg?.rows) ? waCfg.rows : (Array.isArray(waCfg?.wa_config) ? waCfg.wa_config : []);
             for (const wr of waRows) {
               if (!wr || typeof wr !== "object") continue;
@@ -1493,9 +1541,7 @@
               if (rk === "SO_PART_CONFIG_TSM" && rj) {
                 try {
                   const parsed = JSON.parse(rj);
-                  if (parsed && parsed.confirm_on_save !== undefined) {
-                    saveConfirmOnSavePref(parsed.confirm_on_save);
-                  }
+                  if (parsed && parsed.confirm_on_save !== undefined) saveConfirmOnSavePref(parsed.confirm_on_save);
                   if (parsed && (parsed.pic_rtf_filter !== undefined || parsed.pic_min_total_harga !== undefined)) {
                     savePicRulePrefs(parsed.pic_rtf_filter, parsed.pic_min_total_harga);
                   }
@@ -1503,16 +1549,14 @@
                 break;
               }
             }
-          } catch (_) {}
+          }).catch(() => {});
         }
-        soRows = _mergePendingSoQueueIntoRows(Array.isArray(res.rows) ? res.rows : []);
-        renderSoTable();
         if (showLoaderToast && !silent) showToast("Daftar part diperbarui");
       } catch (e) {
         if (!silent) showToast(String(e?.message || e));
       } finally {
         if (btn) btn.disabled = false;
-        if (withPopupLoader) hideLoading();
+        if (showBlockingLoader) hideLoading();
       }
     }
 
@@ -2362,8 +2406,17 @@
       const saved = loadSavedSession();
       if (saved) {
         currentSession = saved;
-        enterAuthenticatedView();
-        refreshSoList(false, true, true);
+        const cached = _loadSoCacheLocal(saved.nik);
+        if (cached && Array.isArray(cached.rows) && cached.rows.length) {
+          stockUpdatedAt = String(cached.stock_updated_at || "");
+          soRows = _mergePendingSoQueueIntoRows(cached.rows);
+          enterAuthenticatedView();
+          renderSoTable();
+          refreshSoList(false, true, false);
+        } else {
+          enterAuthenticatedView();
+          refreshSoList(false, true, true);
+        }
         _scheduleSoBgFlush(250);
       }
     })();
