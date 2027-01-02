@@ -1449,50 +1449,11 @@
       }, 30000);
     }
 
-    const LS_SO_CACHE_KEY_PREFIX = "so_part_rows_cache_v1_";
-
-    function _getSoCacheKey(nik) {
-      return `${LS_SO_CACHE_KEY_PREFIX}${String(nik || "ANON").trim().toUpperCase()}`;
-    }
-
-    function _saveSoCacheLocal(nik, rows, stockUpd = "") {
-      if (!nik) return;
-      try {
-        const cleanRows = (Array.isArray(rows) ? rows : []).map((r) => {
-          const copy = { ...r };
-          if (typeof copy.link_foto === "string" && copy.link_foto.startsWith("data:image/")) {
-            copy.link_foto = "";
-          }
-          delete copy.__pendingSaveSeq;
-          delete copy.__uploadingPic;
-          return copy;
-        });
-        localStorage.setItem(_getSoCacheKey(nik), JSON.stringify({
-          stock_updated_at: String(stockUpd || ""),
-          rows: cleanRows,
-          saved_at: Date.now(),
-        }));
-      } catch (_) {}
-    }
-
-    function _loadSoCacheLocal(nik) {
-      if (!nik) return null;
-      try {
-        const raw = localStorage.getItem(_getSoCacheKey(nik));
-        if (!raw) return null;
-        const parsed = JSON.parse(raw);
-        if (parsed && Array.isArray(parsed.rows)) return parsed;
-      } catch (_) {}
-      return null;
-    }
-
     async function refreshSoList(showLoaderToast = false, silent = false, withPopupLoader = showLoaderToast) {
       if (!currentSession || !currentSession.nik) return;
       const btn = document.getElementById("btnRefreshData");
       if (btn && showLoaderToast) btn.disabled = true;
-      const hasRenderedCache = Array.isArray(soRows) && soRows.length > 0;
-      const showBlockingLoader = !!withPopupLoader && !hasRenderedCache;
-      if (showBlockingLoader) showLoading("Memuat daftar SO PART...");
+      if (withPopupLoader) showLoading("Memuat daftar SO PART...");
       try {
         const res = await gasRpc("so_part_list", {
           site: currentSession.site || "TSM",
@@ -1520,7 +1481,6 @@
           }
         }
         const serverRows = Array.isArray(res.rows) ? res.rows : [];
-        _saveSoCacheLocal(currentSession.nik, serverRows, stockUpdatedAt);
         soRows = _mergePendingSoQueueIntoRows(serverRows);
         renderSoTable();
         if (res.confirm_on_save === undefined || res.pic_rtf_filter === undefined) {
@@ -1556,7 +1516,7 @@
         if (!silent) showToast(String(e?.message || e));
       } finally {
         if (btn) btn.disabled = false;
-        if (showBlockingLoader) hideLoading();
+        if (withPopupLoader) hideLoading();
       }
     }
 
@@ -2391,7 +2351,13 @@
     }
 
     (function init() {
-      try { localStorage.removeItem("so_part_pending_queue_v1"); } catch (_) {}
+      try {
+        localStorage.removeItem("so_part_pending_queue_v1");
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith("so_part_rows_cache_v1_")) localStorage.removeItem(k);
+        }
+      } catch (_) {}
       _initPasswordEyeToggles();
       if (typeof window !== "undefined") {
         window.addEventListener("online", () => { _scheduleSoBgFlush(50); });
@@ -2406,17 +2372,8 @@
       const saved = loadSavedSession();
       if (saved) {
         currentSession = saved;
-        const cached = _loadSoCacheLocal(saved.nik);
-        if (cached && Array.isArray(cached.rows) && cached.rows.length) {
-          stockUpdatedAt = String(cached.stock_updated_at || "");
-          soRows = _mergePendingSoQueueIntoRows(cached.rows);
-          enterAuthenticatedView();
-          renderSoTable();
-          refreshSoList(false, true, false);
-        } else {
-          enterAuthenticatedView();
-          refreshSoList(false, true, true);
-        }
+        enterAuthenticatedView();
+        refreshSoList(false, true, true);
         _scheduleSoBgFlush(250);
       }
     })();
