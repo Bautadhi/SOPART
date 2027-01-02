@@ -1505,7 +1505,7 @@
             }
           } catch (_) {}
         }
-        soRows = Array.isArray(res.rows) ? res.rows : [];
+        soRows = _mergePendingSoQueueIntoRows(Array.isArray(res.rows) ? res.rows : []);
         renderSoTable();
         if (showLoaderToast && !silent) showToast("Daftar part diperbarui");
       } catch (e) {
@@ -1620,7 +1620,7 @@
       setTimeout(() => _focusStationary(inp), 50);
     }
 
-    function _compressSoImageToBase64(file, maxDim = 960, quality = 0.72) {
+    function _compressSoImageToBase64(file, maxDim = 900, quality = 0.72, targetMaxChars = 220000) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onerror = () => reject(new Error("Gagal membaca file foto"));
@@ -1628,19 +1628,38 @@
           const img = new Image();
           img.onerror = () => reject(new Error("Format gambar tidak valid"));
           img.onload = () => {
-            let w = img.naturalWidth || img.width || 0;
-            let h = img.naturalHeight || img.height || 0;
-            if (!w || !h) { reject(new Error("Dimensi foto tidak valid")); return; }
-            if (w > maxDim || h > maxDim) {
-              const sc = Math.min(maxDim / w, maxDim / h);
-              w = Math.max(1, Math.round(w * sc));
-              h = Math.max(1, Math.round(h * sc));
+            const natW = img.naturalWidth || img.width || 0;
+            const natH = img.naturalHeight || img.height || 0;
+            if (!natW || !natH) { reject(new Error("Dimensi foto tidak valid")); return; }
+            const encodeAt = (dim, quals) => {
+              let w = natW;
+              let h = natH;
+              if (w > dim || h > dim) {
+                const sc = Math.min(dim / w, dim / h);
+                w = Math.max(1, Math.round(w * sc));
+                h = Math.max(1, Math.round(h * sc));
+              }
+              const cv = document.createElement("canvas");
+              cv.width = w;
+              cv.height = h;
+              const ctx = cv.getContext("2d");
+              ctx.fillStyle = "#ffffff";
+              ctx.fillRect(0, 0, w, h);
+              ctx.drawImage(img, 0, 0, w, h);
+              let out = "";
+              for (const q of quals) {
+                out = cv.toDataURL("image/jpeg", q);
+                if (out.length <= targetMaxChars) return out;
+              }
+              return out;
+            };
+            let dataUrl = encodeAt(maxDim, [quality, 0.58, 0.45, 0.34, 0.25]);
+            if (dataUrl.length > targetMaxChars) {
+              const smallerDim = Math.max(420, Math.round(maxDim * 0.7));
+              const smallerUrl = encodeAt(smallerDim, [0.5, 0.38, 0.28, 0.22]);
+              if (smallerUrl.length < dataUrl.length) dataUrl = smallerUrl;
             }
-            const cv = document.createElement("canvas");
-            cv.width = w;
-            cv.height = h;
-            cv.getContext("2d").drawImage(img, 0, 0, w, h);
-            resolve(cv.toDataURL("image/jpeg", quality));
+            resolve(dataUrl);
           };
           img.src = String(reader.result || "");
         };
@@ -1983,6 +2002,170 @@
       _setSoModalStep("confirm");
     }
 
+    const LS_SO_BG_QUEUE_KEY = "so_part_bg_queue_v2";
+    const MAX_SO_BG_RETRIES = 10;
+    let _soBgQueueMem = null;
+    let _soBgFlushRunning = false;
+    let _soBgRetryTimer = null;
+
+    function _readSoBgQueue() {
+      if (Array.isArray(_soBgQueueMem)) return _soBgQueueMem.slice();
+      try {
+        const raw = localStorage.getItem(LS_SO_BG_QUEUE_KEY) || "[]";
+        const arr = JSON.parse(raw);
+        _soBgQueueMem = Array.isArray(arr) ? arr.filter((x) => x && x.payload && x.payload.key_so) : [];
+      } catch {
+        _soBgQueueMem = [];
+      }
+      return _soBgQueueMem.slice();
+    }
+
+    function _writeSoBgQueue(arr) {
+      const clean = (Array.isArray(arr) ? arr : []).filter((x) => x && x.payload && x.payload.key_so).slice(0, 40);
+      _soBgQueueMem = clean;
+      try {
+        localStorage.setItem(LS_SO_BG_QUEUE_KEY, JSON.stringify(clean));
+      } catch {
+        // Jika foto besar memenuhi storage lokal, simpan metadata + retry in-memory
+        try {
+          const compact = clean.filter((x) => !x.payload.foto_base64 || String(x.payload.foto_base64).length < 180000);
+          localStorage.setItem(LS_SO_BG_QUEUE_KEY, JSON.stringify(compact.slice(-10)));
+        } catch {}
+      }
+    }
+
+    function _removeSoBgQueueByKey(keySo) {
+      const target = String(keySo || "").trim();
+      if (!target) return;
+      const cur = _readSoBgQueue();
+      const next = cur.filter((x) => x && x.payload && x.payload.key_so !== target);
+      if (next.length !== cur.length) _writeSoBgQueue(next);
+    }
+
+    function _mergePendingSoQueueIntoRows(rows) {
+      const list = Array.isArray(rows) ? rows.map((r) => ({ ...r })) : [];
+      const queue = _readSoBgQueue();
+      if (!queue.length) return list;
+      const byKey = new Map();
+      for (const q of queue) {
+        if (q && q.payload && q.payload.key_so) byKey.set(q.payload.key_so, q);
+      }
+      for (let i = 0; i < list.length; i++) {
+        const q = byKey.get(list[i].key_so);
+        if (!q) continue;
+        const p = q.payload || {};
+        const qtyNum = Number(p.qty_so);
+        const avail = Number(list[i].qty_available) || 0;
+        const localLink = String(p.foto_base64 || p.link_foto || list[i].link_foto || "").trim();
+        list[i] = {
+          ...list[i],
+          qty_so: Number.isFinite(qtyNum) ? qtyNum : list[i].qty_so,
+          has_so: true,
+          selisih: Number.isFinite(qtyNum) ? (qtyNum - avail) : list[i].selisih,
+          so_by: p.so_by || list[i].so_by || "",
+          so_at: q.so_at || list[i].so_at || "",
+          link_foto: localLink,
+          __pendingSaveSeq: q.seq || "",
+          __uploadingPic: !!p.foto_base64,
+        };
+      }
+      return list;
+    }
+
+    function _scheduleSoBgFlush(delayMs = 20) {
+      if (_soBgRetryTimer) {
+        clearTimeout(_soBgRetryTimer);
+        _soBgRetryTimer = null;
+      }
+      _soBgRetryTimer = setTimeout(() => {
+        _soBgRetryTimer = null;
+        _flushSoBgQueue();
+      }, Math.max(0, Number(delayMs) || 0));
+    }
+
+    async function _flushSoBgQueue() {
+      if (_soBgFlushRunning || !currentSession) return;
+      _soBgFlushRunning = true;
+      let nextDelay = null;
+      try {
+        while (true) {
+          const queue = _readSoBgQueue();
+          if (!queue.length) break;
+          const nowMs = Date.now();
+          const readyIdx = queue.findIndex((x) => !x.next_retry_at || Number(x.next_retry_at) <= nowMs);
+          if (readyIdx < 0) {
+            const earliest = queue.reduce((minV, x) => {
+              const t = Number(x.next_retry_at || 0);
+              return (t > nowMs && (minV === null || t < minV)) ? t : minV;
+            }, null);
+            if (earliest !== null) nextDelay = Math.max(500, earliest - nowMs);
+            break;
+          }
+          const item = queue[readyIdx];
+          try {
+            const res = await gasRpc("so_part_save_qty", item.payload, false);
+            if (!res || !res.ok) {
+              throw new Error((res && res.error) || "Gagal kirim");
+            }
+            const rest = _readSoBgQueue().filter((x) => x && x.id !== item.id);
+            _writeSoBgQueue(rest);
+            const curIdx = soRows.findIndex((x) => x.key_so === item.payload.key_so);
+            if (curIdx >= 0) {
+              const avail = Number(soRows[curIdx].qty_available) || 0;
+              const qtyVal = Number(item.payload.qty_so);
+              const nextLink = String(res.link_foto || item.payload.link_foto || soRows[curIdx].link_foto || "").trim();
+              soRows[curIdx] = {
+                ...soRows[curIdx],
+                qty_so: Number.isFinite(qtyVal) ? qtyVal : soRows[curIdx].qty_so,
+                has_so: true,
+                selisih: Number.isFinite(qtyVal) ? (qtyVal - avail) : soRows[curIdx].selisih,
+                so_by: res.so_by || item.payload.so_by || soRows[curIdx].so_by || "",
+                so_at: res.so_at || soRows[curIdx].so_at || "",
+                link_foto: nextLink,
+              };
+              delete soRows[curIdx].__pendingSaveSeq;
+              delete soRows[curIdx].__uploadingPic;
+              renderSoTable();
+            }
+          } catch (_) {
+            const curQ = _readSoBgQueue();
+            const qPos = curQ.findIndex((x) => x && x.id === item.id);
+            if (qPos >= 0) {
+              const nextRetries = (Number(curQ[qPos].retries) || 0) + 1;
+              if (nextRetries > MAX_SO_BG_RETRIES) {
+                // Sudah dicoba ulang 10x namun tetap gagal -> hentikan antrian item ini
+                const prevSnap = curQ[qPos].prev_snapshot;
+                const keySoTarget = curQ[qPos].payload?.key_so;
+                const seqTarget = curQ[qPos].seq;
+                curQ.splice(qPos, 1);
+                _writeSoBgQueue(curQ);
+                const curIdx = soRows.findIndex((x) => x.key_so === keySoTarget);
+                if (curIdx >= 0 && prevSnap && soRows[curIdx].__pendingSaveSeq === seqTarget) {
+                  soRows[curIdx] = prevSnap;
+                  renderSoTable();
+                }
+              } else {
+                const retryDelay = Math.min(15000, 1200 * nextRetries);
+                curQ[qPos] = {
+                  ...curQ[qPos],
+                  retries: nextRetries,
+                  next_retry_at: Date.now() + retryDelay,
+                };
+                _writeSoBgQueue(curQ);
+                nextDelay = nextDelay === null ? retryDelay : Math.min(nextDelay, retryDelay);
+                break;
+              }
+            }
+          }
+        }
+      } finally {
+        _soBgFlushRunning = false;
+        if (nextDelay !== null) {
+          _scheduleSoBgFlush(nextDelay);
+        }
+      }
+    }
+
     async function confirmSaveSoQtyOnline() {
       if (!_activeSoRow || _pendingConfirmQty === null) return;
       const row = _activeSoRow;
@@ -2004,10 +2187,36 @@
           selisih: qtyVal - avail,
           so_by: soBy,
           so_at: "",
+          link_foto: fotoB64 || String(soRows[idx].link_foto || "").trim(),
           __pendingSaveSeq: saveSeq,
           __uploadingPic: !!fotoB64,
         };
       }
+
+      const payload = {
+        key_so: row.key_so,
+        site: row.site || "TSM",
+        deskripsi_lokasi: row.deskripsi_lokasi || "",
+        part: row.part || "",
+        nik: row.nik || "",
+        qty_so: qtyVal,
+        so_by: soBy,
+        foto_base64: fotoB64,
+        foto_name: fotoName,
+        link_foto: row.link_foto || "",
+        enforced_pic: needPic ? "1" : "0",
+      };
+      const nextQ = _readSoBgQueue().filter((x) => x && x.payload && x.payload.key_so !== row.key_so);
+      nextQ.push({
+        id: saveSeq,
+        seq: saveSeq,
+        payload,
+        retries: 0,
+        max_retries: MAX_SO_BG_RETRIES,
+        next_retry_at: 0,
+        prev_snapshot: prevRowSnapshot,
+      });
+      _writeSoBgQueue(nextQ);
 
       _pendingConfirmQty = null;
       _pendingFotoBase64 = "";
@@ -2016,59 +2225,9 @@
       _setSoModalStep("input");
       closeModal("modalSoInput", false);
       renderSoTable();
-      showToast(fotoB64 ? "Menyimpan data & foto..." : "Data berhasil disimpan", fotoB64 ? 2200 : 1200);
+      showToast("Data berhasil disimpan", 1400);
 
-      (async () => {
-        try {
-          const res = await gasRpc("so_part_save_qty", {
-            key_so: row.key_so,
-            site: row.site || "TSM",
-            deskripsi_lokasi: row.deskripsi_lokasi || "",
-            part: row.part || "",
-            nik: row.nik || "",
-            qty_so: qtyVal,
-            so_by: soBy,
-            foto_base64: fotoB64,
-            foto_name: fotoName,
-            link_foto: row.link_foto || "",
-            enforced_pic: needPic ? "1" : "0",
-          }, false);
-          const curIdx = soRows.findIndex((x) => x.key_so === row.key_so);
-          if (!res || !res.ok) {
-            if (curIdx >= 0 && prevRowSnapshot && soRows[curIdx].__pendingSaveSeq === saveSeq) {
-              soRows[curIdx] = prevRowSnapshot;
-              renderSoTable();
-            }
-            showToast(`❌ Gagal menyimpan (${row.part || "-"}): ${(res && res.error) || "Server tidak merespons"}`, 4200);
-            return;
-          }
-          if (curIdx >= 0 && soRows[curIdx].__pendingSaveSeq === saveSeq) {
-            const avail = Number(soRows[curIdx].qty_available) || 0;
-            soRows[curIdx] = {
-              ...soRows[curIdx],
-              qty_so: qtyVal,
-              has_so: true,
-              selisih: qtyVal - avail,
-              so_by: res.so_by || soBy,
-              so_at: res.so_at || "",
-              link_foto: String(res.link_foto || row.link_foto || "").trim(),
-            };
-            delete soRows[curIdx].__pendingSaveSeq;
-            delete soRows[curIdx].__uploadingPic;
-            renderSoTable();
-            if (fotoB64 && soRows[curIdx].link_foto) {
-              showToast(`✅ Foto ${row.part} tersimpan`, 1800);
-            }
-          }
-        } catch (e) {
-          const curIdx = soRows.findIndex((x) => x.key_so === row.key_so);
-          if (curIdx >= 0 && prevRowSnapshot && soRows[curIdx].__pendingSaveSeq === saveSeq) {
-            soRows[curIdx] = prevRowSnapshot;
-            renderSoTable();
-          }
-          showToast(`❌ Gagal menyimpan (${row.part || "-"}): ${String(e?.message || e || "Koneksi gagal")}`, 4200);
-        }
-      })();
+      _scheduleSoBgFlush(20);
     }
 
     async function deleteSoPartEntryFromModal() {
@@ -2088,6 +2247,7 @@
           showToast(`❌ Gagal menghapus SO: ${(res && res.error) || "Server tidak merespons"}`, 4000);
           return;
         }
+        _removeSoBgQueueByKey(row.key_so);
         const idx = soRows.findIndex((x) => x.key_so === row.key_so);
         if (idx >= 0) {
           soRows[idx] = {
@@ -2189,11 +2349,22 @@
     (function init() {
       try { localStorage.removeItem("so_part_pending_queue_v1"); } catch (_) {}
       _initPasswordEyeToggles();
+      if (typeof window !== "undefined") {
+        window.addEventListener("online", () => { _scheduleSoBgFlush(50); });
+        window.addEventListener("focus", () => { _scheduleSoBgFlush(100); });
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState !== "hidden") _scheduleSoBgFlush(100);
+        });
+        setInterval(() => {
+          if (_readSoBgQueue().length) _flushSoBgQueue();
+        }, 15000);
+      }
       const saved = loadSavedSession();
       if (saved) {
         currentSession = saved;
         enterAuthenticatedView();
         refreshSoList(false, true, true);
+        _scheduleSoBgFlush(250);
       }
     })();
   </script>
